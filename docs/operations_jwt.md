@@ -6,12 +6,15 @@ Applications authenticate with the Broker using a JWT. Users associated with a '
 
 | Claim | Type | Usage |
 | ----- | ---- | ----- |
-| client_id | Public | The client id associated with the broker account |
+| iss | Public | Issuer. The Broker base URL (`BROKER_URL`). |
+| sub | Public | Subject. The client id associated with the broker account. |
+| aud | Public | Audience. Fixed to `nr-broker`. |
+| client_id | Public | The client id associated with the broker account. |
+| account_name | Public | The name of the broker account. |
 | exp | Public | Expiry |
 | iat | Public | Issued at |
 | nbf | Public | Not Before |
 | jti | Public | JWT ID |
-| sub | Public | Subject. Email address for team. |
 
 See: https://www.iana.org/assignments/jwt/jwt.xhtml
 
