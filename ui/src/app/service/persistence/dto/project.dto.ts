@@ -12,10 +12,6 @@ export class ProjectBaseDto extends CollectionBaseDto {
   domain?: string;
 
   @IsString()
-  @IsOptional()
-  email?: string;
-
-  @IsString()
   @IsDefined()
   name!: string;
 
