@@ -21,7 +21,7 @@ describe('AddTeamDialogComponent', () => {
         provideHttpClientTesting(),
         { provide: MAT_DIALOG_DATA, useValue: { configMap: {}, collection: 'team' } },
         { provide: MatDialogRef, useValue: { close: () => {} } },
-        { provide: CURRENT_USER, useValue: { domain: 'idir', email: 'test@example.com', guid: '1', name: 'Test', username: 'test', roles: [] } },
+        { provide: CURRENT_USER, useValue: { domain: 'idir', guid: '1', name: 'Test', username: 'test', roles: [] } },
         { provide: CONFIG_RECORD, useValue: mockConfigRecord },
       ],
     }).compileComponents();

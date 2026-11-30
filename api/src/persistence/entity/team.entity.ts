@@ -20,9 +20,6 @@ export class TeamEntity extends VertexPointerEntity {
   @SerializedPrimaryKey()
   id!: string; // won't be saved in the database
 
-  @Property({ nullable: true })
-  email?: string;
-
   @Property()
   @Index({ options: { collation: { locale: COLLECTION_COLLATION_LOCALE } } })
   name: string;

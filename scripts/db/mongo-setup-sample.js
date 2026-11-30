@@ -4,14 +4,12 @@ db.team.insertMany([
   {
     _id: ObjectId('64ecc18acf9ec5f71c640e4b'),
     name: 'SuperApp Team',
-    email: 'superapp@team.com',
     vertex: ObjectId('64ecc18acf9ec5f71c640e4a'),
     website: 'http://google.com',
   },
   {
     _id: ObjectId('64fa194693b3afd6ee63aa9a'),
     name: 'App Users',
-    email: 'users@team.com',
     vertex: ObjectId('64fa194693b3afd6ee63aa99'),
   },
 ]);

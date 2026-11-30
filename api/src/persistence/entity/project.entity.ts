@@ -26,9 +26,6 @@ export class ProjectEntity extends VertexPointerEntity {
   @Property({ nullable: true })
   domain?: string;
 
-  @Property({ nullable: true })
-  email?: string;
-
   @Property()
   @Index({ options: { collation: { locale: COLLECTION_COLLATION_LOCALE } } })
   name: string;
