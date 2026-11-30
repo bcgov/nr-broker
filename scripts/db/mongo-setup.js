@@ -361,16 +361,8 @@ result = db.collectionConfig.insertOne({
         update: true,
       },
     },
-    email: {
-      name: 'Email',
-      type: 'email',
-      hint: 'The email address to contact those running this project',
-      mask: {
-        update: true,
-      },
-    },
   },
-  browseFields: ['name', 'title', 'website', 'email'],
+  browseFields: ['name', 'title', 'website'],
   name: 'Project',
   hint: 'A project groups services and common information.',
   color: 'b6a2de',
@@ -1011,15 +1003,6 @@ result = db.collectionConfig.insertOne({
         update: true,
       },
     },
-    email: {
-      name: 'Email',
-      required: false,
-      type: 'email',
-      hint: 'The email address to contact the team at',
-      mask: {
-        update: true,
-      },
-    },
     website: {
       name: 'Website',
       required: false,
@@ -1039,7 +1022,7 @@ result = db.collectionConfig.insertOne({
       },
     },
   },
-  browseFields: ['name', 'email', 'website'],
+  browseFields: ['name', 'website'],
   name: 'Team',
   hint: 'A team is a collection of users with roles that can be granted control of accounts and access to services.',
   sudoHelp:

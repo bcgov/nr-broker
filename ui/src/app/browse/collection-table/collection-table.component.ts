@@ -20,6 +20,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import { RouterModule } from '@angular/router';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import {
   Subject,
   catchError,
@@ -45,7 +46,10 @@ import {
   ConnectedTableOptions,
 } from '../../service/persistence/dto/collection-config.dto';
 import { CollectionCombo } from '../../service/collection/dto/collection-search-result.dto';
-import { CollectionComboDto } from '../../service/persistence/dto/collection-combo.dto';
+import {
+  CollectionComboDto,
+  GraphDirectedCombo,
+} from '../../service/persistence/dto/collection-combo.dto';
 import { InspectorVertexFieldComponent } from '../../graph/inspector-vertex-field/inspector-vertex-field.component';
 import { InspectorTeamComponent } from '../../graph/inspector-team/inspector-team.component';
 import { InspectorPeopleDialogComponent } from '../../graph/inspector-people-dialog/inspector-people-dialog.component';
@@ -89,6 +93,7 @@ export interface TableQuery {
     MatDialogModule,
     MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatSelectModule,
@@ -114,7 +119,7 @@ export class CollectionTableComponent implements OnInit, OnDestroy {
   private readonly configRecord = inject(CONFIG_RECORD);
   private readonly configArr = inject(CONFIG_ARR);
   // private readonly configRecord = inject(CONFIG_RECORD);
-  readonly screen = inject(ScreenService);
+  protected readonly screen = inject(ScreenService);
 
   // The selected collection to view
   collection = input.required<CollectionNames>();
@@ -272,9 +277,21 @@ export class CollectionTableComponent implements OnInit, OnDestroy {
         });
 
       this.fields = configRecord[this.collection()].fields;
+      // Teams get a dedicated Owner column showing upstream 'owner' edges,
+      // positioned immediately after the name field.
+      const baseColumns = configRecord[this.collection()].browseFields ??
+        Object.keys(this.fields);
+      const columns = [...baseColumns];
+      if (this.collection() === 'team') {
+        const nameIndex = columns.indexOf('name');
+        columns.splice(
+          nameIndex >= 0 ? nameIndex + 1 : columns.length,
+          0,
+          'owner-column',
+        );
+      }
       this.propDisplayedColumns = [
-        ...(configRecord[this.collection()].browseFields ??
-          Object.keys(this.fields)),
+        ...columns,
         ...(this.showConnectionsColumn() ? ['connections-column'] : []),
         'action-caa4f8db8b42',
       ];
@@ -473,6 +490,33 @@ export class CollectionTableComponent implements OnInit, OnDestroy {
       return undefined;
     }
     return this.configRecord[this.collection() as CollectionNames].fields[key];
+  }
+
+  /**
+   * Upstream 'owner' edges for a team row.
+   */
+  getOwners(element: CollectionComboDto<any>): GraphDirectedCombo[] {
+    return element.upstream?.filter((combo) => combo.edge.name === 'owner') ?? [];
+  }
+
+  openInOwnerInspector(event: Event, owner: GraphDirectedCombo) {
+    event.stopPropagation();
+    console.log(owner);
+    this.collectionApi
+      .searchCollection(owner.vertex.collection, {
+        vertexId: owner.vertex.id,
+        offset: 0,
+        limit: 1,
+      })
+      .subscribe((result) => {
+        if (result && result.meta.total > 0) {
+          this.router.navigate([
+            '/browse',
+            owner.vertex.collection,
+            result.data[0].collection.id,
+          ]);
+        }
+      });
   }
 
   openInGraph(event: Event, elem: CollectionComboDto<any>) {
