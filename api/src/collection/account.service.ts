@@ -27,6 +27,7 @@ import {
   REDIS_PUBSUB,
   VAULT_KV_APPS_TOOLS_PATH_TPL,
   BULL_LEADER_JOBS,
+  BROKER_URL,
 } from '../constants';
 import { DAYS_365_IN_SECONDS } from './dto/broker-account-token-generate-query.dto';
 import { AuditService } from '../audit/audit.service';
@@ -232,12 +233,15 @@ export class AccountService implements OnModuleInit {
       : `Token generated for ${account.name} (${account.clientId}) by ${user.name} <${user.email}>`;
 
     const payload = {
+      iss: BROKER_URL,
+      sub: account.clientId,
+      aud: 'nr-broker',
       client_id: account.clientId,
+      account_name: account.name,
       exp: ISSUED_AT + expirationInSeconds,
       iat: ISSUED_AT,
       nbf: ISSUED_AT,
       jti: randomUUID(),
-      sub: account.email,
     };
 
     const signingKey = this.jwtKeyService.getSigningKey();

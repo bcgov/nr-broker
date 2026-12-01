@@ -402,7 +402,6 @@ db.brokerAccount.insertMany([
   {
     _id: ObjectId('669af2ba1065137fb10ea955'),
     vertex: ObjectId('669af2ba1065137fb10ea954'),
-    email: 'localhost@example.com',
     clientId: '33098695-4a5a-497c-a36a-61691785845c',
     name: 'localhost',
     enableUserImport: false,

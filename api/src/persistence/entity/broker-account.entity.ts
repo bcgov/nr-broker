@@ -19,9 +19,6 @@ export class BrokerAccountEntity extends VertexPointerEntity {
   id!: string; // won't be saved in the database
 
   @Property()
-  email: string;
-
-  @Property()
   clientId: string;
 
   @Property()

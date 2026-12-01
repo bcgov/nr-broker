@@ -853,12 +853,6 @@ result = db.collectionConfig.insertOne({
       unique: true,
       hint: 'A descriptive name for the account',
     },
-    email: {
-      name: 'Email (sub)',
-      required: true,
-      type: 'email',
-      hint: 'Email address to use as the sub claim in generated JWT',
-    },
     clientId: {
       name: 'Client ID',
       required: true,
@@ -921,7 +915,7 @@ result = db.collectionConfig.insertOne({
       value: false,
     },
   },
-  browseFields: ['name', 'email', 'clientId', 'website', 'requireRoleId'],
+  browseFields: ['name', 'clientId', 'website', 'requireRoleId'],
   name: 'Broker Account',
   hint: 'A Broker Account grants programmatic access to the API to teams and allows them to access associated services.',
   sudoHelp:

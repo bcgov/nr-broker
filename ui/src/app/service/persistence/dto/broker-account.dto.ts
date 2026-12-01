@@ -6,10 +6,6 @@ import { CollectionBaseDto, VertexPointerDto } from './vertex-pointer.dto';
 export class BrokerAccountBaseDto extends CollectionBaseDto {
   @IsString()
   @IsDefined()
-  email!: string;
-
-  @IsString()
-  @IsDefined()
   clientId!: string;
 
   @IsString()
