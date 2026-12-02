@@ -194,6 +194,7 @@ The queues are the values of `REDIS_QUEUES` in `api/src/constants.ts`:
 | `github-sync-users` | Syncs users from GitHub repositories |
 | `kubernetes-sync-secrets` | Syncs secrets into Kubernetes/OpenShift |
 | `notification-coms` | Sends communication (email) jobs |
+| `graph-reindex` | Rebuilds the graph typeahead index in a separate child process |
 
 | Env Var | Default | Secret | Description |
 | --- | --- | --- | --- |

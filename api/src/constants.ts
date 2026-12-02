@@ -111,6 +111,7 @@ export const REDIS_QUEUES = {
   KUBERNETES_SYNC_SECRETS: 'kubernetes-sync-secrets',
   NOTIFICATION_COMS: 'notification-coms',
   VAULT_SECRET_IDS: 'vault-secret-ids',
+  GRAPH_REINDEX: 'graph-reindex',
 } as const;
 
 export type BullQueueName =

@@ -171,7 +171,9 @@ export abstract class GraphRepository {
     limit?: number,
   ): Promise<GraphTypeaheadResult>;
 
-  public abstract reindexCache(): Promise<boolean>;
+  public abstract beginReindexCache(): Promise<void>;
+  public abstract reindexCacheBatch(after: string | null, limit: number): Promise<string | null>;
+  public abstract finishReindexCache(): Promise<void>;
 
   /**
    * Saves a user's watch configuration for a given vertex

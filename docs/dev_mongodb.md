@@ -15,7 +15,7 @@ mongosh -u mongoadmin -p secret --authenticationDatabase admin brokerDB
 $ ./scripts/mongo-setup.sh
 ```
 
-The setup script can be rerun to reset the local database. You may need to reindex the redis cache by calling the api `/v1/graph/reindex-cache`.
+The setup script can be rerun to reset the local database. You may need to reindex the Redis cache by calling `POST /v1/graph/reindex-cache`. See the [queue consumer guide](dev_queue_consumers.md#graph-reindexing) for worker configuration.
 
 ### Taking and restoring a local database snapshot
 
