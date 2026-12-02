@@ -25,6 +25,6 @@ import { QUEUE_PROCESSING } from '../constants';
       inject: ['BULL_REDIS_CONNECTION', MikroORM],
     },
   ],
-  exports: [BullService],
+  exports: [BullService, 'BULL_REDIS_CONNECTION'],
 })
 export class BullModule {}
