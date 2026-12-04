@@ -693,6 +693,63 @@ export class AuditService {
   }
 
   /**
+   * Records a policy evaluation decision in the audit activity log. The decision
+   * log captures the entrypoint that was evaluated, its outcome, the result it
+   * returned and, on failure, the error, so an OPA evaluation can be traced.
+   *
+   * @param entrypoint The policy entrypoint that was evaluated
+   * @param outcome The outcome of the evaluation
+   * @param result The result the policy returned, when the evaluation succeeded
+   * @param error The error that was thrown, when the evaluation failed
+   * @param context Extra context for the decision, such as the policy source
+   */
+  public recordPolicyDecision(
+    entrypoint: string,
+    outcome: 'success' | 'failure' | 'skipped',
+    result: unknown,
+    error: unknown,
+    context: Record<string, unknown> = {},
+  ) {
+    from([
+      {
+        event: {
+          action: 'policy-decision',
+          category: 'process',
+          dataset: 'broker.audit',
+          kind: 'event',
+          type: outcome === 'skipped' ? 'info' : outcome,
+          outcome:
+            outcome === 'skipped'
+              ? 'unknown'
+              : outcome === 'success'
+                ? 'success'
+                : 'failure',
+        },
+        ...(context.source ? { source: context.source } : {}),
+        labels: {
+          policy: {
+            entrypoint,
+            ...(result !== undefined ? { result } : {}),
+            ...('source' in context ? { source: context.source } : {}),
+          },
+        },
+      },
+    ])
+      .pipe(
+        map(this.addEcsFunc),
+        map(this.addHostFunc),
+        map(this.addLabelsFunc),
+        map(this.addErrorFunc(error)),
+        map(this.addMetadataActivityFunc()),
+        map(this.addServiceFunc),
+        map(this.addTimestampFunc()),
+      )
+      .subscribe((ecsObj) => {
+        this.stream.putRecord(ecsObj);
+      });
+  }
+
+  /**
    * Records http access to the generic access log
    * @param req The initiating http request
    * @param resp The http response

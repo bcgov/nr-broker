@@ -2,8 +2,23 @@
 .git
 .github
 
-# No docs
-*.md
+# No docs or samples in the image
+**/*.md
+docs
+samples
 
-node_modules
+# Never copy local dependencies or build output into the build context
+**/node_modules
+api/dist
+ui/dist
+ui/.angular
+
+# Not needed inside the image
 /scripts
+infra.yml
+opa/sub
+opa/tests
+catalog-composer.yaml
+catalog-info.yaml
+api/catalog-composer.yaml
+api/catalog-info.yaml

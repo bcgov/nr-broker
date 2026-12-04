@@ -20,6 +20,12 @@ brew install mongosh podman vault jq
 
 Optional:
 
+* [opa](https://www.openpolicyagent.org) — only needed to build the OPA policy bundle with the local CLI. When it is not installed, `scripts/setenv-backend-dev.sh` and `scripts/opa-watch.sh` build the bundle with the OPA container image instead.
+
+```bash
+brew install opa
+```
+
 * [envconsul](https://github.com/hashicorp/envconsul)
 
 ```bash
@@ -69,6 +75,8 @@ podman kube play infra.yml
 
 Redis Insight is available at http://localhost:5540. Make sure no existing containers use ports 6379, 5540, 27017 or 8200. The setup scripts require the configured `scripts/setenv-common.sh` described above.
 
+The OPA policy bundle is not part of `infra.yml`; it is built on demand by the backend watch (`npm run watch` sources `scripts/setenv-backend-dev.sh`) or by `scripts/opa-watch.sh` for continuous rebuilds. See [Open Policy Agent Policy Module](./dev_opa_policy.md).
+
 After MongoDB and Vault are ready, bootstrap them in this order from the repository root:
 
 ```bash
@@ -101,6 +109,14 @@ The UI should be built before starting the backend server.
 $ cd api
 $ npm run watch
 ```
+
+The backend loads the OPA policy bundle at `opa/bundle.tar.gz` on startup (see [Open Policy Agent Policy Module](./dev_opa_policy.md)). The bundle is built by `scripts/setenv-backend-dev.sh`, which prefers a local `opa` CLI and falls back to the OPA container image when one is not installed. To rebuild the bundle automatically whenever a Rego file changes, run the watch script in a second terminal:
+
+```bash
+$ ./scripts/opa-watch.sh
+```
+
+The backend reads the bundle once at startup, so restart the backend after a policy change to pick it up.
 
 If you want to do end-to-end testing of the auditing then you can create a copy of `env.hcl` configured to setup the environment with related secrets. The example assumes the copy was called `env-prod.hcl`.
 

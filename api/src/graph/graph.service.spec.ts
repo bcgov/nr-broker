@@ -5,7 +5,7 @@ import { GraphService } from './graph.service';
 import { AuditService } from '../audit/audit.service';
 import { GraphRepository } from '../persistence/interfaces/graph.repository';
 import { ProvenanceEmbeddable } from '../persistence/entity/provenance.embeddable';
-import { ProvenanceInfo } from '../persistence/provenance-info';
+import { ProvenanceOrigin } from '../persistence/entity/provenance-origin';
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
 import { EdgeInsertDto } from '../persistence/dto/edge.dto';
 import { VertexInsertDto } from '../persistence/dto/vertex.dto';
@@ -17,6 +17,7 @@ import { GraphMongoRepository } from '../persistence/mongo/graph-mongo.repositor
 import { VertexEntity } from '../persistence/entity/vertex.entity';
 import { ObjectId } from 'mongodb';
 import { EdgeEntity } from '../persistence/entity/edge.entity';
+import { PolicyService } from '../policy/policy.service';
 
 describe('GraphService', () => {
   const repo = 'https://github.com/org/repo';
@@ -48,6 +49,30 @@ describe('GraphService', () => {
         GraphService,
         { provide: AuditService, useValue: auditService },
         { provide: GraphRepository, useValue: graphRepository },
+        {
+          provide: PolicyService,
+          useValue: {
+            evaluate: vi.fn((entrypoint: string, input: {
+              records?: Array<{ type: string; repository?: string; path?: string }>;
+              update: { type: string; repository?: string; path?: string };
+            }) => {
+              const records = input.records ?? [];
+              const update = input.update;
+              if (update.type === 'manual' || update.type === 'intention') return true;
+              if (update.type === 'opensearch') {
+                return !records.some((record) => record.type === 'catalog');
+              }
+              if (update.type === 'catalog') {
+                return !records.some((record) =>
+                  record.type === 'opensearch' ||
+                  (record.type === 'catalog' &&
+                    (record.repository !== update.repository || record.path !== update.path)),
+                );
+              }
+              return false;
+            }),
+          },
+        },
       ],
     })
       .useMocker(() => {
@@ -133,7 +158,7 @@ describe('GraphService', () => {
 
       const addEdge = (source: ObjectId, target: ObjectId) => repository.addEdge(
         { name: 'component', source: source.toString(), target: target.toString() },
-        ProvenanceInfo.manual(),
+        ProvenanceOrigin.manual(),
       );
 
       it('allows one parent multiple children but rejects a second parent for a child', async () => {
@@ -260,7 +285,7 @@ describe('GraphService', () => {
       });
 
       await expect(
-        service.editEdge(null, 'id', edge, ProvenanceInfo.catalog(repo, 'b/catalog-info.yaml')),
+        service.editEdge(null, 'id', edge, ProvenanceOrigin.catalog(repo, 'b/catalog-info.yaml')),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(graphRepository.editEdge).not.toHaveBeenCalled();
       expect(auditService.recordGraphAction).toHaveBeenCalledWith(
@@ -280,7 +305,7 @@ describe('GraphService', () => {
       const vertex = { collection: 'service', data: {} } as VertexInsertDto;
 
       await expect(
-        service.editVertex(null, 'id', vertex, true, true, ProvenanceInfo.opensearch()),
+        service.editVertex(null, 'id', vertex, true, true, ProvenanceOrigin.opensearch()),
       ).rejects.toMatchObject({
         response: expect.objectContaining({
           statusCode: 403,
@@ -300,7 +325,7 @@ describe('GraphService', () => {
       graphRepository.editEdge.mockResolvedValue({ toEdgeResponse: () => ({}) });
       vi.spyOn(service, 'publishGraphEvent').mockImplementation(() => undefined);
 
-      const provenance = ProvenanceInfo.catalog(repo, 'catalog-info.yaml');
+      const provenance = ProvenanceOrigin.catalog(repo, 'catalog-info.yaml');
       await service.editEdge(null, 'id', edge, provenance);
       expect(graphRepository.editEdge).toHaveBeenCalledWith('id', edge, provenance);
     });
@@ -444,7 +469,7 @@ describe('GraphService', () => {
   });
 
   describe('upsertVertex unchanged check', () => {
-    const provenance = ProvenanceInfo.intention('i1');
+    const provenance = ProvenanceOrigin.intention('i1');
     const insert = {
       collection: 'service',
       data: { name: 'svc', title: 'Svc' },
@@ -532,33 +557,33 @@ describe('GraphService', () => {
     });
   });
 
-  describe('isUpdateAllowed', () => {
+  describe('isUpdateFromOriginAllowed', () => {
     const managed = [ProvenanceEmbeddable.catalog(repo, 'catalog-info.yaml')];
-    const other = ProvenanceInfo.catalog(repo, 'b/catalog-info.yaml');
+    const other = ProvenanceOrigin.catalog(repo, 'b/catalog-info.yaml');
 
     it('allows catalog updates when no conflicting automated sync manages the item', () => {
-      const catalogUpdate = ProvenanceInfo.catalog(repo, 'b/catalog-info.yaml');
-      expect(service.isUpdateAllowed(undefined, catalogUpdate)).toBe(true);
-      expect(service.isUpdateAllowed([ProvenanceEmbeddable.manual()], catalogUpdate)).toBe(true);
-      expect(service.isUpdateAllowed([ProvenanceEmbeddable.intention()], catalogUpdate)).toBe(true);
-      expect(service.isUpdateAllowed([ProvenanceEmbeddable.manual()], other)).toBe(true);
+      const catalogUpdate = ProvenanceOrigin.catalog(repo, 'b/catalog-info.yaml');
+      expect(service.isUpdateFromOriginAllowed(undefined, catalogUpdate)).toBe(true);
+      expect(service.isUpdateFromOriginAllowed([ProvenanceEmbeddable.manual()], catalogUpdate)).toBe(true);
+      expect(service.isUpdateFromOriginAllowed([ProvenanceEmbeddable.intention()], catalogUpdate)).toBe(true);
+      expect(service.isUpdateFromOriginAllowed([ProvenanceEmbeddable.manual()], other)).toBe(true);
     });
 
     it('denies catalog updates to items managed by another catalog file', () => {
       expect(
-        service.isUpdateAllowed(
+        service.isUpdateFromOriginAllowed(
           managed,
-          ProvenanceInfo.catalog(repo, 'b/catalog-info.yaml'),
+          ProvenanceOrigin.catalog(repo, 'b/catalog-info.yaml'),
         ),
       ).toBe(false);
     });
 
     it('does not adopt items managed by OpenSearch sync', () => {
-      const catalogUpdate = ProvenanceInfo.catalog(repo, 'catalog-info.yaml');
+      const catalogUpdate = ProvenanceOrigin.catalog(repo, 'catalog-info.yaml');
 
-      expect(service.isUpdateAllowed([ProvenanceEmbeddable.opensearch()], catalogUpdate)).toBe(false);
+      expect(service.isUpdateFromOriginAllowed([ProvenanceEmbeddable.opensearch()], catalogUpdate)).toBe(false);
       expect(
-        service.isUpdateAllowed(
+        service.isUpdateFromOriginAllowed(
           [ProvenanceEmbeddable.manual(), ProvenanceEmbeddable.opensearch()],
           catalogUpdate,
         ),
@@ -566,21 +591,21 @@ describe('GraphService', () => {
     });
 
     it('allows OpenSearch updates unless catalog provenance exists', () => {
-      const update = ProvenanceInfo.opensearch();
-      expect(service.isUpdateAllowed(undefined, update)).toBe(true);
+      const update = ProvenanceOrigin.opensearch();
+      expect(service.isUpdateFromOriginAllowed(undefined, update)).toBe(true);
       expect(
-        service.isUpdateAllowed([ProvenanceEmbeddable.manual(), ProvenanceEmbeddable.intention()], update),
+        service.isUpdateFromOriginAllowed([ProvenanceEmbeddable.manual(), ProvenanceEmbeddable.intention()], update),
       ).toBe(true);
-      expect(service.isUpdateAllowed([ProvenanceEmbeddable.opensearch()], update)).toBe(true);
-      expect(service.isUpdateAllowed(managed, update)).toBe(false);
-      expect(service.isUpdateAllowed([...managed, ProvenanceEmbeddable.opensearch()], update)).toBe(false);
+      expect(service.isUpdateFromOriginAllowed([ProvenanceEmbeddable.opensearch()], update)).toBe(true);
+      expect(service.isUpdateFromOriginAllowed(managed, update)).toBe(false);
+      expect(service.isUpdateFromOriginAllowed([...managed, ProvenanceEmbeddable.opensearch()], update)).toBe(false);
     });
 
     it('denies catalog updates from a different repository with the same file path', () => {
       expect(
-        service.isUpdateAllowed(
+        service.isUpdateFromOriginAllowed(
           managed,
-          ProvenanceInfo.catalog('https://github.com/org/other', 'catalog-info.yaml'),
+          ProvenanceOrigin.catalog('https://github.com/org/other', 'catalog-info.yaml'),
         ),
       ).toBe(false);
     });

@@ -4,7 +4,7 @@ import { CatalogComponentInstance } from '../../catalog/catalog-component-instan
 import { EnvironmentEntityMap } from '../../persistence/persistence-util.service';
 import { VertexEntity } from '../../persistence/entity/vertex.entity';
 import { GraphRepository } from '../../persistence/interfaces/graph.repository';
-import { ProvenanceInfo } from '../../persistence/provenance-info';
+import { ProvenanceOrigin } from '../../persistence/entity/provenance-origin';
 import { GraphService } from '../graph.service';
 import { CatalogEdgePlan, CatalogGraphSyncService } from './catalog-graph-sync.service';
 import { syncFailure } from '../../util/sync-result.util';
@@ -27,7 +27,7 @@ export class CatalogInstanceSyncService {
     instances: CatalogComponentInstance[],
     serviceVertex: VertexEntity,
     envMap: EnvironmentEntityMap,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
     plan?: CatalogEdgePlan,
   ): Promise<void> {
     const failures: SyncResult[] = [];
@@ -44,7 +44,7 @@ export class CatalogInstanceSyncService {
         );
         if (
           existing &&
-          !this.graphService.isUpdateAllowed(existing.provenance, provenance)
+          !this.graphService.isUpdateFromOriginAllowed(existing.provenance, provenance)
         ) {
           if (plan) {
             plan.complete = false;

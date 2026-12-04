@@ -13,6 +13,7 @@ import { OpensearchSyncService } from './sync/opensearch-sync.service';
 import { CatalogGraphSyncService } from './sync/catalog-graph-sync.service';
 import { CatalogInstanceSyncService } from './sync/catalog-instance-sync.service';
 import { CatalogSyncService } from './sync/catalog-sync.service';
+import { PolicyModule } from '../policy/policy.module';
 
 /**
  * The graph module allows users to interact with the graph database.
@@ -26,6 +27,7 @@ import { CatalogSyncService } from './sync/catalog-sync.service';
     RedisModule,
     UtilModule,
     BullModule,
+    PolicyModule,
   ],
   controllers: [GraphController],
   providers: [

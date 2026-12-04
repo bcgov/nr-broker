@@ -6,7 +6,7 @@ import { CatalogSystem } from '../../catalog/catalog-system';
 import { CatalogUtil } from '../../util/catalog.util';
 import { GITHUB_CATALOG_ROOT_FILE } from '../../constants';
 import { VertexEntity } from '../../persistence/entity/vertex.entity';
-import { ProvenanceInfo } from '../../persistence/provenance-info';
+import { ProvenanceOrigin } from '../../persistence/entity/provenance-origin';
 import {
   EnvironmentEntityMap,
   PersistenceUtilService,
@@ -96,7 +96,7 @@ export class CatalogSyncService {
     const repositoryVertex = await this.graphSyncService.upsertRepository(
       repository,
       existingRepository,
-      ProvenanceInfo.catalog(repository.scmUrl, GITHUB_CATALOG_ROOT_FILE),
+      ProvenanceOrigin.catalog(repository.scmUrl, GITHUB_CATALOG_ROOT_FILE),
       plan,
     );
 
@@ -105,7 +105,7 @@ export class CatalogSyncService {
       try {
         const project = await this.graphSyncService.upsertProject(
           system,
-          ProvenanceInfo.catalog(repository.scmUrl, system.path),
+          ProvenanceOrigin.catalog(repository.scmUrl, system.path),
           plan,
         );
         projects.set(system.name, project);
@@ -152,7 +152,7 @@ export class CatalogSyncService {
           reference,
         })),
       ];
-      const provenance = ProvenanceInfo.catalog(
+      const provenance = ProvenanceOrigin.catalog(
         repository.scmUrl,
         component.path,
       );
@@ -217,7 +217,7 @@ export class CatalogSyncService {
     projects: Map<string, VertexEntity>,
     plan: CatalogEdgePlan,
   ): Promise<VertexEntity> {
-    const provenance = ProvenanceInfo.catalog(
+    const provenance = ProvenanceOrigin.catalog(
       repository.scmUrl,
       component.path,
     );
