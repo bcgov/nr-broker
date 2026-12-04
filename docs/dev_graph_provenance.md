@@ -28,7 +28,7 @@ Provenance is internal. It is hidden from entity serialization and removed from 
 
 Records are not mutually exclusive. If a user edits an item created by a catalog file, the catalog file can still update the item and may revert the manual change.
 
-Items that existed before provenance was added have no records. Catalog sync can take over these items unless another automated sync manages them. See [adopting existing items](/operations_github_catalog_sync.md#adopting-existing-items) for the checks. Callers can check an update in advance with `GraphService.isUpdateAllowed(records, provenance)`.
+Items that existed before provenance was added have no records. Catalog sync can take over these items unless another automated sync manages them. See [adopting existing items](/operations_github_catalog_sync.md#adopting-existing-items) for the checks. Callers can check an update in advance with `GraphService.isUpdateFromOriginAllowed(records, provenance)`.
 
 ## Removing records
 
@@ -49,7 +49,7 @@ The collection inspector and the edge browser show a Remove button on each sourc
 
 ## Passing provenance
 
-`GraphService.addVertex`, `editVertex`, `upsertVertex`, `addEdge` and `editEdge` take an optional `ProvenanceInfo` (`api/src/persistence/provenance-info.ts`) as the last argument. It wraps the `ProvenanceEmbeddable` record to apply. It defaults to `ProvenanceInfo.manual()`. Automated services pass their own:
+`GraphService.addVertex`, `editVertex`, `upsertVertex`, `addEdge` and `editEdge` take an optional `ProvenanceOrigin` (`api/src/persistence/entity/provenance-origin.ts`) as the last argument. It wraps the `ProvenanceEmbeddable` record to apply. It defaults to `ProvenanceOrigin.manual()`. Automated services pass their own:
 
 ```typescript
 await this.graphService.upsertVertex(
@@ -57,7 +57,7 @@ await this.graphService.upsertVertex(
   vertexInsert,
   'name',
   null,
-  ProvenanceInfo.catalog(repository.scmUrl, component.path),
+  ProvenanceOrigin.catalog(repository.scmUrl, component.path),
 );
 ```
 

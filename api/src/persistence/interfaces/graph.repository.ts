@@ -23,7 +23,7 @@ import { CollectionConfigInstanceDto } from '../dto/collection-config.dto';
 import { CollectionWatchVertexDto } from '../dto/collection-watch.dto';
 import { CollectionWatchEntity } from '../entity/collection-watch.entity';
 import { CollectionWatchConfigEntity } from '../entity/collection-watch-config.entity';
-import { ProvenanceInfo } from '../provenance-info';
+import { ProvenanceOrigin } from '../entity/provenance-origin';
 import { ProvenanceType } from '../dto/provenance.dto';
 import { SyncResult } from '../dto/sync-status.dto';
 
@@ -58,7 +58,7 @@ export abstract class GraphRepository {
   // Edge
   public abstract addEdge(
     edge: EdgeInsertDto,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<EdgeEntity>;
   /**
    * Edit an edge. The provenance update is merged into the edge's records.
@@ -67,7 +67,7 @@ export abstract class GraphRepository {
   public abstract editEdge(
     id: string,
     edge: EdgeInsertDto,
-    provenance?: ProvenanceInfo,
+    provenance?: ProvenanceOrigin,
   ): Promise<EdgeEntity>;
   /**
    * Remove the edge's provenance records of the type.
@@ -98,7 +98,7 @@ export abstract class GraphRepository {
   public abstract addVertex(
     vertex: VertexEntity,
     collection: CollectionEntityUnion[typeof vertex.collection],
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<VertexEntity>;
   /**
    * Edit a vertex. The provenance update is merged into the vertex's records.
@@ -109,7 +109,7 @@ export abstract class GraphRepository {
     vertex: VertexEntity,
     collection: CollectionEntityUnion[typeof vertex.collection],
     ignoreBlankFields?: boolean,
-    provenance?: ProvenanceInfo,
+    provenance?: ProvenanceOrigin,
   ): Promise<VertexEntity>;
   public abstract updateSyncStatus(
     vertex: VertexEntity,

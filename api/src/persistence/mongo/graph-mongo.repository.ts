@@ -30,7 +30,7 @@ import { ServiceDetailsResponseDto, ServiceDto } from '../dto/service.dto';
 import { ActionUtil } from '../../util/action.util';
 import { GraphPermissionEntity } from '../entity/graph-permission.entity';
 import { TimestampEmbeddable } from '../entity/timestamp.embeddable';
-import { ProvenanceInfo } from '../provenance-info';
+import { ProvenanceOrigin } from '../entity/provenance-origin';
 import { ProvenanceType } from '../dto/provenance.dto';
 import { GraphDirectedCombo } from '../dto/collection-combo.dto';
 import { GraphUpDownDto } from '../dto/graph-updown.dto';
@@ -706,7 +706,7 @@ export class GraphMongoRepository implements GraphRepository {
   // Edge
   public async addEdge(
     edgeInsert: EdgeInsertDto,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<EdgeEntity> {
     const sourceVertex = await this.getVertex(edgeInsert.source);
     const targetVertex = await this.getVertex(edgeInsert.target);
@@ -816,7 +816,7 @@ export class GraphMongoRepository implements GraphRepository {
   public async editEdge(
     id: string,
     edge: EdgeInsertDto,
-    provenance?: ProvenanceInfo,
+    provenance?: ProvenanceOrigin,
   ): Promise<EdgeEntity> {
     const provenanceSet = provenance
       ? {
@@ -1118,7 +1118,7 @@ export class GraphMongoRepository implements GraphRepository {
   public async addVertex(
     vertex: VertexEntity,
     collection: CollectionEntityUnion[typeof vertex.collection],
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<VertexEntity> {
     vertex.timestamps = TimestampEmbeddable.create();
     vertex.provenance = [provenance.record];
@@ -1198,7 +1198,7 @@ export class GraphMongoRepository implements GraphRepository {
     vertex: VertexEntity,
     collection: CollectionEntityUnion[typeof vertex.collection],
     ignoreBlankFields = false,
-    provenance?: ProvenanceInfo,
+    provenance?: ProvenanceOrigin,
   ): Promise<VertexEntity> {
     const curVertex = await this.getVertex(id);
     if (curVertex === null) {

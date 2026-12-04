@@ -1,5 +1,6 @@
 import { Embeddable, Property } from '@mikro-orm/decorators/legacy';
 import { ProvenanceType } from '../dto/provenance.dto';
+import { ProvenancePolicyRecord } from '../../policy/policy-entrypoints';
 
 /**
  * Records a source that created or updated a vertex or edge. An item can have
@@ -112,5 +113,13 @@ export class ProvenanceEmbeddable {
       return true;
     }
     return this.repository === other.repository && this.path === other.path;
+  }
+
+  get policyRecord(): ProvenancePolicyRecord {
+    return {
+      type: this.type,
+      repository: this.repository,
+      path: this.path,
+    };
   }
 }

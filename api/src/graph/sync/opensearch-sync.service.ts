@@ -15,7 +15,7 @@ import { VertexInsertDto } from '../../persistence/dto/vertex.dto';
 import { DateUtil, INTERVAL_HOUR_MS } from '../../util/date.util';
 import { BULL_LEADER_JOBS } from '../../constants';
 import { BullService } from '../../bull/bull.service';
-import { ProvenanceInfo } from '../../persistence/provenance-info';
+import { ProvenanceOrigin } from '../../persistence/entity/provenance-origin';
 import { syncFailure } from '../../util/sync-result.util';
 
 @Injectable()
@@ -147,7 +147,7 @@ export class OpensearchSyncService implements OnModuleInit {
           upsert,
           'name',
           key,
-          ProvenanceInfo.opensearch(),
+          ProvenanceOrigin.opensearch(),
         );
       } catch (e) {
         this.logger.log(

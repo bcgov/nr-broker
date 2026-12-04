@@ -49,7 +49,7 @@ import { CollectionWatchVertexDto } from '../dto/collection-watch.dto';
 import { CollectionWatchEntity } from '../entity/collection-watch.entity';
 import { CollectionWatchConfigEntity } from '../entity/collection-watch-config.entity';
 import { GraphRolePermissionRuleDto } from '../../graph/dto/graph-role-permission-rule.dto';
-import { ProvenanceInfo } from '../provenance-info';
+import { ProvenanceOrigin } from '../entity/provenance-origin';
 import { ProvenanceType } from '../dto/provenance.dto';
 import { SyncResult } from '../dto/sync-status.dto';
 
@@ -117,7 +117,7 @@ export class GraphRedisRepository implements GraphRepository {
 
   public async addEdge(
     edge: EdgeInsertDto,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<EdgeEntity> {
     const returnVal = await this.repo.addEdge(edge, provenance);
     this.invalidateCache();
@@ -127,7 +127,7 @@ export class GraphRedisRepository implements GraphRepository {
   public async editEdge(
     id: string,
     edge: EdgeInsertDto,
-    provenance?: ProvenanceInfo,
+    provenance?: ProvenanceOrigin,
   ): Promise<EdgeEntity> {
     const returnVal = await this.repo.editEdge(id, edge, provenance);
     this.invalidateCache();
@@ -193,7 +193,7 @@ export class GraphRedisRepository implements GraphRepository {
       | ServiceEntity
       | TeamEntity
       | UserEntity,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<VertexEntity> {
     const returnVal = await this.repo.addVertex(vertex, collection, provenance);
     this.upsertVertexTypeaheadIndex(returnVal);
@@ -221,7 +221,7 @@ export class GraphRedisRepository implements GraphRepository {
       | TeamEntity
       | UserEntity,
     ignoreBlankFields?: boolean,
-    provenance?: ProvenanceInfo,
+    provenance?: ProvenanceOrigin,
   ): Promise<VertexEntity> {
     const returnVal = await this.repo.editVertex(
       id,

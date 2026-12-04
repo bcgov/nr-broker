@@ -53,6 +53,7 @@
   - [MongoDB](/dev_mongodb.md)
   - [Vault](/dev_vault.md)
   - [Validation Rules Architecture](/dev_validation_rules.md)
+  - [Open Policy Agent Policy Module](/dev_opa_policy.md)
 
 - **External Reference**
   - [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/ecs-reference.html)

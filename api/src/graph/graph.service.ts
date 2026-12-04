@@ -52,7 +52,8 @@ import { UserEntity } from '../persistence/entity/user.entity';
 import { VertexPointerDto } from '../persistence/dto/vertex-pointer.dto';
 import { ProvenanceEmbeddable } from '../persistence/entity/provenance.embeddable';
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
-import { ProvenanceInfo } from '../persistence/provenance-info';
+import { ProvenanceOrigin } from '../persistence/entity/provenance-origin';
+import { PolicyService } from '../policy/policy.service';
 
 @Injectable()
 export class GraphService {
@@ -63,6 +64,7 @@ export class GraphService {
     private readonly graphRepository: GraphRepository,
     private readonly redisService: RedisService,
     private readonly validatorUtil: ValidatorUtil,
+    private readonly policyService: PolicyService,
   ) {}
 
   public async getData(
@@ -101,7 +103,7 @@ export class GraphService {
   public async addEdge(
     req: Request,
     edge: EdgeInsertDto,
-    provenance = ProvenanceInfo.manual(),
+    provenance = ProvenanceOrigin.manual(),
   ): Promise<EdgeDto> {
     try {
       const resp = await this.graphRepository.addEdge(edge, provenance);
@@ -139,10 +141,10 @@ export class GraphService {
     req: Request,
     id: string,
     edge: EdgeInsertDto,
-    provenance = ProvenanceInfo.manual(),
+    provenance = ProvenanceOrigin.manual(),
   ): Promise<EdgeDto> {
     const curEdge = await this.graphRepository.getEdge(id);
-    if (curEdge && !this.isUpdateAllowed(curEdge.provenance, provenance)) {
+    if (curEdge && !this.isUpdateFromOriginAllowed(curEdge.provenance, provenance)) {
       this.auditService.recordGraphAction(
         req,
         'graph-edge-edit',
@@ -290,7 +292,7 @@ export class GraphService {
     req: Request,
     vertexInsert: VertexInsertDto,
     ignorePermissions = false,
-    provenance = ProvenanceInfo.manual(),
+    provenance = ProvenanceOrigin.manual(),
   ): Promise<VertexEntity> {
     const [vertex, collection, config] = await this.validateVertex(
       vertexInsert,
@@ -361,10 +363,10 @@ export class GraphService {
     vertexInsert: VertexInsertDto,
     ignorePermissions = false,
     ignoreBlankFields = false,
-    provenance = ProvenanceInfo.manual(),
+    provenance = ProvenanceOrigin.manual(),
   ): Promise<VertexEntity> {
     const curVertex = await this.graphRepository.getVertex(id);
-    if (curVertex && !this.isUpdateAllowed(curVertex.provenance, provenance)) {
+    if (curVertex && !this.isUpdateFromOriginAllowed(curVertex.provenance, provenance)) {
       this.auditService.recordGraphAction(
         req,
         'graph-vertex-edit',
@@ -511,39 +513,20 @@ export class GraphService {
    * - OpenSearch updates are denied when catalog provenance exists.
    * - Manual and intention updates are always allowed.
    */
-  public isUpdateAllowed(
-    records: ProvenanceEmbeddable[] | undefined,
-    provenance: ProvenanceInfo,
+  public isUpdateFromOriginAllowed(
+    currentProvenance: ProvenanceEmbeddable[] | undefined,
+    provenance: ProvenanceOrigin,
   ): boolean {
-    switch (provenance.type) {
-      case ProvenanceType.CATALOG:
+    return this.policyService.evaluate(
+      'broker/graph/provenance/allow',
       {
-        const existingRecords = records ?? [];
-        const hasConflictingAutomation = existingRecords.some(
-          (record) =>
-            record.type === ProvenanceType.OPENSEARCH ||
-            (record.type === ProvenanceType.CATALOG &&
-              !provenance.record.matches(record)),
-        );
-        return !hasConflictingAutomation;
-      }
-      case ProvenanceType.INTENTION:
-        // Intention updates are always allowed
-        return true;
-      case ProvenanceType.MANUAL:
-        // Manual updates are always allowed
-        return true;
-      case ProvenanceType.OPENSEARCH:
-        return !(records ?? []).some((record) => record.type === ProvenanceType.CATALOG);
-      default:
-        // If this is an error then not all provenance types are above
-        // eslint-disable-next-line no-case-declarations
-        const _exhaustiveCheck: never = provenance.type;
-        return _exhaustiveCheck;
-    }
+        records: (currentProvenance ?? []).map((provenance) => provenance.policyRecord),
+        update: provenance.policyRecord,
+      },
+    ) ?? false;
   }
 
-  private provenanceDeniedException(provenance: ProvenanceInfo) {
+  private provenanceDeniedException(provenance: ProvenanceOrigin) {
     return new ForbiddenException({
       statusCode: 403,
       message: 'Update denied',
@@ -684,7 +667,7 @@ export class GraphService {
     vertexInsert: VertexInsertDto,
     targetBy: 'id' | 'parentId' | 'name',
     target: string | null = null,
-    provenance = ProvenanceInfo.manual(),
+    provenance = ProvenanceOrigin.manual(),
   ): Promise<VertexEntity> {
     const config = await this.collectionRepository.getCollectionConfigByName(
       vertexInsert.collection,
@@ -722,7 +705,7 @@ export class GraphService {
   public async upsertVertexById(
     vertexInsert: VertexInsertDto,
     target: string | null,
-    provenance = ProvenanceInfo.manual(),
+    provenance = ProvenanceOrigin.manual(),
   ): Promise<VertexEntity> {
     return this.upsertVertex(null, vertexInsert, 'id', target, provenance);
   }
@@ -777,9 +760,9 @@ export class GraphService {
     config: CollectionConfigEntity,
     curVertex: VertexEntity,
     vertexInsert: VertexInsertDto,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<boolean> {
-    if (!this.isUpdateAllowed(curVertex.provenance, provenance)) {
+    if (!this.isUpdateFromOriginAllowed(curVertex.provenance, provenance)) {
       return false;
     }
     const recordKey = (r: ProvenanceEmbeddable) => [

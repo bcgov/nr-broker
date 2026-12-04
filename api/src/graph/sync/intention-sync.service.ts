@@ -20,7 +20,7 @@ import { BrokerAccountEntity } from '../../persistence/entity/broker-account.ent
 import { IntentionRepository } from '../../persistence/interfaces/intention.repository';
 import { ActionEmbeddable } from '../../intention/entity/action.embeddable';
 import { VertexInsertDto } from '../../persistence/dto/vertex.dto';
-import { ProvenanceInfo } from '../../persistence/provenance-info';
+import { ProvenanceOrigin } from '../../persistence/entity/provenance-origin';
 
 interface OverlayMapBase {
   key: string;
@@ -521,7 +521,7 @@ export class IntentionSyncService {
       }),
       targetBy,
       target,
-      ProvenanceInfo.intention(context.intention.id.toString()),
+      ProvenanceOrigin.intention(context.intention.id.toString()),
     );
   }
 
@@ -595,7 +595,7 @@ export class IntentionSyncService {
             target,
             prop: saveProps,
           },
-          ProvenanceInfo.intention(intentionId),
+          ProvenanceOrigin.intention(intentionId),
         );
         this.logger.debug(
           `Updated '${name}' edge properties from vertex ${source} to ${target}`,
@@ -618,7 +618,7 @@ export class IntentionSyncService {
           target,
           ...(prop ? { prop } : {}),
         },
-        ProvenanceInfo.intention(intentionId),
+        ProvenanceOrigin.intention(intentionId),
       );
       this.logger.debug(
         `Created '${name}' edge from vertex ${source} to ${target}`,

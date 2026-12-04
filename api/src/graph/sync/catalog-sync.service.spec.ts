@@ -6,7 +6,6 @@ import { CatalogSystem } from '../../catalog/catalog-system';
 import { CatalogUtil } from '../../util/catalog.util';
 import { CatalogSyncService } from './catalog-sync.service';
 import { ProvenanceEmbeddable } from '../../persistence/entity/provenance.embeddable';
-import { GraphService } from '../graph.service';
 import { CatalogGraphSyncService } from './catalog-graph-sync.service';
 import { CatalogInstanceSyncService } from './catalog-instance-sync.service';
 
@@ -65,7 +64,7 @@ describe('CatalogSyncService', () => {
     addEdge: ReturnType<typeof vi.fn>;
     editEdge: ReturnType<typeof vi.fn>;
     deleteEdge: ReturnType<typeof vi.fn>;
-    isUpdateAllowed: ReturnType<typeof vi.fn>;
+    isUpdateFromOriginAllowed: ReturnType<typeof vi.fn>;
   };
   let graphRepository: {
     getVertex: ReturnType<typeof vi.fn>;
@@ -109,11 +108,24 @@ describe('CatalogSyncService', () => {
       addEdge: vi.fn(),
       editEdge: vi.fn(),
       deleteEdge: vi.fn(),
-      isUpdateAllowed: vi
+      isUpdateFromOriginAllowed: vi
         .fn()
-        .mockImplementation((records, provenance) =>
-          GraphService.prototype.isUpdateAllowed(records, provenance),
-        ),
+        .mockImplementation((records, provenance) => {
+          const update = provenance.record;
+          const existing = records ?? [];
+          if (update.type === 'manual' || update.type === 'intention') return true;
+          if (update.type === 'opensearch') {
+            return !existing.some((record) => record.type === 'catalog');
+          }
+          if (update.type === 'catalog') {
+            return !existing.some((record) =>
+              record.type === 'opensearch' ||
+              (record.type === 'catalog' &&
+                (record.repository !== update.repository || record.path !== update.path)),
+            );
+          }
+          return false;
+        }),
     };
     graphRepository = {
       getVertex: vi.fn(),
@@ -1075,7 +1087,7 @@ describe('CatalogSyncService', () => {
       addStoredEdge('component-edge', 'component', 'project', 'service', provenance);
       graphService.editEdge.mockImplementation(async (_req, id, _edge, update) => {
         const existing = storedEdges.get(id);
-        if (!existing || !GraphService.prototype.isUpdateAllowed(existing.provenance, update)) {
+        if (!existing || !graphService.isUpdateFromOriginAllowed(existing.provenance, update)) {
           throw new ForbiddenException('Update denied');
         }
         existing.provenance = update.mergeInto(existing.provenance);
@@ -1112,7 +1124,7 @@ describe('CatalogSyncService', () => {
       addStoredEdge('component-edge', 'component', 'project', 'service', provenance);
       graphService.editEdge.mockImplementation(async (_req, id, _edge, update) => {
         const existing = storedEdges.get(id);
-        if (!GraphService.prototype.isUpdateAllowed(existing?.provenance, update)) {
+        if (!graphService.isUpdateFromOriginAllowed(existing?.provenance, update)) {
           throw new ForbiddenException('Update denied');
         }
       });
@@ -1358,7 +1370,7 @@ describe('CatalogSyncService', () => {
       );
       // Enforce provenance like GraphService does
       graphService.editVertex.mockImplementation(async (_req, key, _dto, _a, _b, provenance) => {
-        if (!GraphService.prototype.isUpdateAllowed(vertices[key].provenance, provenance)) {
+        if (!graphService.isUpdateFromOriginAllowed(vertices[key].provenance, provenance)) {
           throw new Error('Update denied');
         }
         vertices[key].provenance = provenance.mergeInto(vertices[key].provenance);
@@ -1366,7 +1378,7 @@ describe('CatalogSyncService', () => {
       });
       graphService.editEdge.mockImplementation(async (_req, key, _dto, provenance) => {
         const edge = graphEdges.find((current) => current.id.toString() === key);
-        if (!edge || !GraphService.prototype.isUpdateAllowed(edge.provenance, provenance)) {
+        if (!edge || !graphService.isUpdateFromOriginAllowed(edge.provenance, provenance)) {
           throw new Error('Update denied');
         }
         edge.provenance = provenance.mergeInto(edge.provenance);
