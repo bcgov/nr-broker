@@ -200,7 +200,7 @@ export class GraphRedisRepository implements GraphRepository {
   ): Promise<VertexEntity> {
     const returnVal = await this.repo.addVertex(vertex, collection, provenance);
     this.invalidateCache();
-    await this.upsertVertexTypeaheadIndex(returnVal);
+    this.upsertVertexTypeaheadIndex(returnVal);
     return returnVal;
   }
 
@@ -234,7 +234,7 @@ export class GraphRedisRepository implements GraphRepository {
       provenance,
     );
     this.invalidateCache();
-    await this.upsertVertexTypeaheadIndex(returnVal);
+    this.upsertVertexTypeaheadIndex(returnVal);
     return returnVal;
   }
 
@@ -249,7 +249,7 @@ export class GraphRedisRepository implements GraphRepository {
     const vertex = await this.getVertex(id);
     const returnVal = await this.repo.deleteVertex(id);
     this.invalidateCache();
-    await this.removeVertexTypeaheadIndex(vertex);
+    this.removeVertexTypeaheadIndex(vertex);
     return returnVal;
   }
 
