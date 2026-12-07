@@ -53,6 +53,7 @@ import { VertexPointerDto } from '../persistence/dto/vertex-pointer.dto';
 import { ProvenanceEmbeddable } from '../persistence/entity/provenance.embeddable';
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
 import { ProvenanceInfo } from '../persistence/provenance-info';
+import { GraphReindexService } from './graph-reindex.service';
 
 @Injectable()
 export class GraphService {
@@ -63,6 +64,7 @@ export class GraphService {
     private readonly graphRepository: GraphRepository,
     private readonly redisService: RedisService,
     private readonly validatorUtil: ValidatorUtil,
+    private readonly reindexService: GraphReindexService,
   ) {}
 
   public async getData(
@@ -1065,7 +1067,8 @@ export class GraphService {
   }
 
   public async reindexCache() {
-    return this.graphRepository.reindexCache();
+    await this.reindexService.start();
+    return { message: 'Graph reindex queued.' };
   }
 
   public async getEdgeConfigByVertex(

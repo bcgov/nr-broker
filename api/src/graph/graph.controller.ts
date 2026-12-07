@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseEnumPipe,
   Post,
@@ -160,6 +161,7 @@ export class GraphController {
   }
 
   @Post('reindex-cache')
+  @HttpCode(202)
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   @Roles('admin')

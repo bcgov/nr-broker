@@ -13,7 +13,7 @@ Link: http://localhost:8200/ui/vault/auth?with=token
 $ ./scripts/vault-setup.sh
 ```
 
-The setup script can be rerun to reset the local database. You may need to reindex the redis cache by calling the api `/v1/graph/reindex-cache`.
+The setup script can be rerun to reset the local database. You may need to reindex the Redis cache by calling `POST /v1/graph/reindex-cache`. See the [queue consumer guide](dev_queue_consumers.md#graph-reindexing) for worker configuration.
 
 ## Vault Policies
 
