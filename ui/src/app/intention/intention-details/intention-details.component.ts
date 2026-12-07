@@ -61,6 +61,7 @@ export class IntentionDetailsComponent {
   readonly screen = inject(ScreenService);
 
   intention = input.required<IntentionDto>();
+  readonly showHelp = input(false);
 
   brokerAccountResource = httpResource<BrokerAccountDto>(() => {
     const accountId = this.intention().accountId;

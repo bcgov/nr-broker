@@ -6,4 +6,7 @@
   [matRippleDisabled]="!clickable()">
   <div class="details-header">{{ item() }}</div>
   <div class="details-line" [class.details-line-wrap]="wrapValue()"><ng-content>{{ value() }}</ng-content></div>
+  @if (help()) {
+    <small>{{ help() }}</small>
+  }
 </div>
