@@ -1478,25 +1478,20 @@ export class GraphMongoRepository implements GraphRepository {
     parentId: string,
     name: string,
   ): Promise<VertexEntity | null> {
-    const vertices = await this.edgeRepository.aggregate([
-      { $match: { source: new ObjectId(parentId) } },
-      {
-        $lookup: {
-          from: 'vertex',
-          localField: 'target',
-          foreignField: '_id',
-          as: 'vertices',
-          pipeline: [{ $match: { name, collection } }],
-        },
-      },
-      { $unwind: '$vertices' },
-      { $replaceRoot: { newRoot: '$vertices' } },
-    ]);
-    if (vertices.length === 1) {
-      vertices[0].id = (vertices[0] as any)._id;
-      delete (vertices[0] as any)._id;
-      return vertices[0] as unknown as VertexEntity;
+    const edges = await this.edgeRepository.find({
+      source: new ObjectId(parentId),
+    });
+    if (edges.length === 0) {
+      return null;
     }
+    const matches = await this.vertexRepository.find({
+      name,
+      collection: collection as CollectionNameStringEnum,
+      _id: { $in: edges.map((edge) => edge.target) },
+    });
+    // Only return a result when exactly one vertex matches; ambiguous
+    // duplicates are treated as not found.
+    return matches.length === 1 ? matches[0] : null;
   }
 
   public async getUpstreamVertex<T extends VertexPointerDto>(

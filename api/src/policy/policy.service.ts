@@ -136,7 +136,7 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
         error,
         this.describeSource(this.source),
       );
-      throw error;
+      return undefined;
     }
   }
 

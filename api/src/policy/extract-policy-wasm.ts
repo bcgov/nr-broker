@@ -46,7 +46,11 @@ export function extractPolicyWasm(tarGz: Buffer): Buffer {
       }
       const recordLength = Number(data.toString('ascii', offset, space));
       const end = offset + recordLength;
-      if (!Number.isSafeInteger(recordLength) || end > data.length) {
+      if (
+        !Number.isSafeInteger(recordLength) ||
+        recordLength <= space - offset + 1 ||
+        end > data.length
+      ) {
         throw new Error('Malformed PAX record length');
       }
       const record = data.toString('utf8', space + 1, end - 1);

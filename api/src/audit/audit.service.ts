@@ -725,7 +725,6 @@ export class AuditService {
                 ? 'success'
                 : 'failure',
         },
-        ...(context.source ? { source: context.source } : {}),
         labels: {
           policy: {
             entrypoint,
