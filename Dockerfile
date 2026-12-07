@@ -1,4 +1,14 @@
 ARG REPO_LOCATION=
+### --------------------------------- Build: OPA policies
+# Compile the Rego policies into a bundle tar.gz containing policy.wasm.
+ARG OPA_VERSION=1.23.0
+FROM ${REPO_LOCATION}openpolicyagent/opa:${OPA_VERSION}-static AS opa
+COPY opa/policies /policies
+
+# The -static image has no shell; exec opa directly.
+RUN ["/opa", "build", "-t", "wasm", "-b", "/policies", "-o", "/tmp/bundle.tar.gz"]
+
+### --------------------------------- Build: App
 FROM ${REPO_LOCATION}node:26-alpine AS builder
 ARG NG_BUILD_CONFIG=
 
@@ -32,7 +42,7 @@ RUN npm run build -- --configuration production${NG_BUILD_CONFIG} && \
     cp -R dist/ui/browser dist-test && \
     mv dist/ui/browser dist-production
 
-# Deployment container
+### --------------------------------- Deployment container
 FROM ${REPO_LOCATION}node:26-alpine
 ARG ENVCONSUL_VERSION=0.13.3
 
@@ -50,6 +60,9 @@ COPY --from=builder /app/api/node_modules ./node_modules
 COPY --from=builder /app/api/dist ./dist
 COPY --from=builder /app/api/env.hcl /config/envconsul/env.hcl
 
+# Copy the default OPA policy bundle
+COPY --from=opa /tmp/bundle.tar.gz /config/opa/bundle.tar.gz
+
 COPY --from=builder /app/ui/dist-development ./ui-development
 COPY --from=builder /app/ui/dist-test ./ui-test
 COPY --from=builder /app/ui/dist-production ./ui-production
@@ -60,6 +73,8 @@ EXPOSE 3000
 VOLUME /config/envconsul
 
 ENV NODE_ENV=production
+# Default OPA policy bundle baked into the image; set OPA_WASM_URL to override
+ENV OPA_WASM_FILE=/config/opa/bundle.tar.gz
 
 # Start up command
 ENTRYPOINT ["envconsul", "-config", "/config/envconsul/env.hcl", "node", "dist/main"]

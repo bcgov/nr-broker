@@ -244,3 +244,20 @@ export const FEATURE_FLAG_GITHUB_ENVIRONMENT_SYNC =
 // SSE heartbeat interval in milliseconds. Set to a value under 5000 to disable.
 export const SSE_HEARTBEAT_INTERVAL_MS =
   Number.parseInt(process.env.SSE_HEARTBEAT_INTERVAL_MS ?? '15000', 10);
+
+/**
+ * Open Policy Agent policy loading.
+ *
+ * The `PolicyService` loads a compiled Rego policy on startup from one of these
+ * locations. The location may point at a raw `policy.wasm` or at an OPA bundle
+ * `tar.gz`, from which the `policy.wasm` entry is extracted. When both are empty
+ * the policy is not loaded and evaluations are skipped. `OPA_WASM_URL` takes
+ * precedence over `OPA_WASM_FILE`.
+ */
+export const OPA_WASM_URL = process.env.OPA_WASM_URL ?? '';
+export const OPA_WASM_FILE = process.env.OPA_WASM_FILE ?? '';
+/**
+ * How long the policy download may take before it is aborted.
+ */
+export const OPA_WASM_LOAD_TIMEOUT_MS =
+  Number(process.env.OPA_WASM_LOAD_TIMEOUT_MS) || 2000;

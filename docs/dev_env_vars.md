@@ -13,6 +13,16 @@ A suggested deployment strategy is to use [envconsul](https://github.com/hashico
 | BROKER_URL |  |  | The external URL that this instance is running on. Used to create redirect urls. |
 | HOSTNAME |  |  | The hostname of the server this instance is running on. Used in logs. The instance with a hostname ending in '-0' is the primary node. It will cause issues if there is no primary node or there are multiple primary nodes'. |
 
+## Open Policy Agent policy loading
+
+The `PolicyService` (`api/src/policy/`) loads a compiled Rego policy with `@open-policy-agent/opa-wasm` on startup and audits each evaluation. The source may point at a raw `policy.wasm` or at an OPA bundle `tar.gz`, from which the `policy.wasm` entry is extracted. When neither location is set, the policy is not loaded and evaluations are skipped. See [Open Policy Agent policy module](/dev_opa_policy.md).
+
+| Env Var | Default | Secret | Description |
+| --- | --- | --- | --- |
+| OPA_WASM_URL |  |  | HTTP(S) location of the policy `wasm` or bundle `tar.gz`. Takes precedence over `OPA_WASM_FILE`. |
+| OPA_WASM_FILE |  |  | Local file path to the policy `wasm` or bundle `tar.gz`. |
+| OPA_WASM_LOAD_TIMEOUT_MS | 2000 |  | How long the policy download may take, in milliseconds, before it is aborted. |
+
 ## Audit file logging
 
 The audit is written to disk and rotated automatically as a backup to sending it to a Kinesis endpoint.

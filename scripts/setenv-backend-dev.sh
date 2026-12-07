@@ -12,6 +12,30 @@ if [ -n "$1" ] && [ "kinesis" = "$1" ]; then
   AUDIT_VAULT_TOKEN=$(vault write -format json -f auth/$VAULT_APPROLE_PATH/login role_id=$AUDIT_ROLE_ID secret_id=$AUDIT_SECRET_ID | jq -r '.auth.client_token')
 fi
 
+# Build the OPA policy bundle into opa/bundle.tar.gz, which the watch script
+# and the backend both use. Prefer a local opa CLI; fall back to the OPA
+# container image so podman-only developers still get a policy.
+echo "Building OPA policies..."
+OPA_DIR=$(cd "$this_dir/../opa" && pwd)
+OPA_BUNDLE="$OPA_DIR/bundle.tar.gz"
+if command -v opa >/dev/null 2>&1; then
+  opa build -t wasm -b "$OPA_DIR/policies" -o "$OPA_BUNDLE" || {
+    echo "OPA policy build failed; continuing without a local policy." >&2
+  }
+elif command -v podman >/dev/null 2>&1; then
+  # The image is distroless with its binary at /opa, so mount the repo at
+  # /workspace and let the image's opa binary do the build.
+  podman run --rm --entrypoint /opa \
+    -v "$OPA_DIR:/workspace" \
+    docker.io/openpolicyagent/opa:1.23.0-static \
+    build -t wasm -b /workspace/policies -o /workspace/bundle.tar.gz || {
+    echo "OPA policy build failed; continuing without a local policy." >&2
+  }
+else
+  echo "Neither opa nor podman found; continuing without a local policy." >&2
+fi
+export OPA_WASM_FILE="$OPA_BUNDLE"
+
 # Use local for broker development
 source $this_dir/setenv-common.sh local
 if [ $? != 0 ]; then [ $PS1 ] && return || exit; fi

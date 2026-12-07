@@ -13,6 +13,7 @@ import { OpensearchSyncService } from './sync/opensearch-sync.service';
 import { CatalogGraphSyncService } from './sync/catalog-graph-sync.service';
 import { CatalogInstanceSyncService } from './sync/catalog-instance-sync.service';
 import { CatalogSyncService } from './sync/catalog-sync.service';
+import { PolicyModule } from '../policy/policy.module';
 import { GraphReindexService } from './graph-reindex.service';
 import { GraphReindexQueueService } from './graph-reindex-queue.service';
 import { GraphReindexWorkerService } from './graph-reindex-worker.service';
@@ -29,6 +30,7 @@ import { GraphReindexWorkerService } from './graph-reindex-worker.service';
     RedisModule,
     UtilModule,
     BullModule,
+    PolicyModule,
   ],
   controllers: [GraphController],
   providers: [

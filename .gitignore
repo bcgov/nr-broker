@@ -52,7 +52,9 @@ Thumbs.db
 
 # Environment and secrets
 /api/env-prod.hcl
+bundle.tar.gz
 /scripts/db/mongo-setup-ext.js
+/scripts/db/temp
 /scripts/setenv-common.sh
 /samples/provision-app-quick-build.artifact.sha256
 /samples/provision-app-quick-build.intention.id

@@ -12,7 +12,7 @@ import {
 } from '../../persistence/dto/collection-dto-union.type';
 import { EdgeInsertDto } from '../../persistence/dto/edge.dto';
 import { VertexInsertDto } from '../../persistence/dto/vertex.dto';
-import { ProvenanceInfo } from '../../persistence/provenance-info';
+import { ProvenanceOrigin } from '../../persistence/entity/provenance-origin';
 import { VertexEntity } from '../../persistence/entity/vertex.entity';
 import { EdgeEntity } from '../../persistence/entity/edge.entity';
 import { ProvenanceType } from '../../persistence/dto/provenance.dto';
@@ -36,7 +36,7 @@ interface CatalogPlannedEdge {
   name: string;
   source: EdgeVertex;
   target: EdgeVertex;
-  provenance: ProvenanceInfo;
+  provenance: ProvenanceOrigin;
 }
 
 export interface CatalogEdgePlan {
@@ -68,7 +68,7 @@ export class CatalogGraphSyncService {
   public async upsertRepository(
     repository: CatalogRepository,
     existing: VertexEntity | null,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
     plan?: CatalogEdgePlan,
   ): Promise<VertexEntity> {
     return this.upsertLinkedVertex(
@@ -98,7 +98,7 @@ export class CatalogGraphSyncService {
 
   public async upsertProject(
     system: CatalogSystem,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
     plan?: CatalogEdgePlan,
   ): Promise<VertexEntity> {
     return this.upsertLinkedVertex(
@@ -119,7 +119,7 @@ export class CatalogGraphSyncService {
 
   public async upsertService(
     component: CatalogComponent,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<VertexEntity> {
     const existing = await this.getService(component.name);
     const service = await this.graphService.upsertVertexById(
@@ -150,7 +150,7 @@ export class CatalogGraphSyncService {
     name: string,
     source: EdgeVertex,
     target: EdgeVertex,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
     options: { plan?: CatalogEdgePlan } = {},
   ): Promise<void> {
     const sourceId = source.id.toString();
@@ -193,7 +193,7 @@ export class CatalogGraphSyncService {
   private async adoptEdge(
     existing: EdgeEntity,
     edge: EdgeInsertDto,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
   ): Promise<void> {
     if (!existing.provenance?.some((record) => provenance.record.matches(record))) {
       await this.graphService.editEdge(
@@ -299,13 +299,13 @@ export class CatalogGraphSyncService {
     collection: CollectionNames,
     existing: VertexEntity | null,
     data: Record<string, unknown>,
-    provenance: ProvenanceInfo,
+    provenance: ProvenanceOrigin,
     options: UpsertOptions = {},
     plan?: CatalogEdgePlan,
   ): Promise<VertexEntity> {
     if (
       existing &&
-      !this.graphService.isUpdateAllowed(existing.provenance, provenance)
+      !this.graphService.isUpdateFromOriginAllowed(existing.provenance, provenance)
     ) {
       this.auditService.recordGitHubCatalogSync(
         'info',
