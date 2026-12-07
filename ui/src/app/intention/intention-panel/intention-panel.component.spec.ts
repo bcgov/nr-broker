@@ -50,17 +50,17 @@ describe('IntentionPanelComponent', () => {
     const text = () => fixture.nativeElement.textContent as string;
 
     expect(await toggle.isChecked()).toBe(false);
-    expect(text()).not.toContain('A short description of what triggered the use of Broker.');
-    expect(text()).not.toContain('The action field and value associated with the rule violation.');
+    expect(text()).not.toContain('A short description of what triggered the use of Broker');
+    expect(text()).not.toContain('The action field and value associated with the rule violation');
 
     await toggle.check();
-    expect(text()).toContain('A short description of what triggered the use of Broker.');
-    expect(text()).toContain('The action field and value associated with the rule violation.');
-    expect(text()).toContain('The recorded package version.');
+    expect(text()).toContain('A short description of what triggered the use of Broker');
+    expect(text()).toContain('The action field and value associated with the rule violation');
+    expect(text()).toContain('The package version');
 
     await toggle.uncheck();
-    expect(text()).not.toContain('A short description of what triggered the use of Broker.');
-    expect(text()).not.toContain('The action field and value associated with the rule violation.');
+    expect(text()).not.toContain('A short description of what triggered the use of Broker');
+    expect(text()).not.toContain('The action field and value associated with the rule violation');
     expect(text()).toContain('Job triggered');
   });
 });
