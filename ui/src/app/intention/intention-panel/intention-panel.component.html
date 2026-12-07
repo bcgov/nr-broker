@@ -63,10 +63,14 @@
 @if (intentionResource.isLoading()) {
   <mat-spinner></mat-spinner>
 } @else if (intentionResource.hasValue()) {
+  <div class="slide-toggle-section">
+    <mat-slide-toggle [checked]="showHelp()" (change)="showHelp.set($event.checked)" labelPosition="before">Show Help</mat-slide-toggle>
+  </div>
   <mat-card class="intention-panel" appearance="outlined">
     <mat-card-content>
       <app-intention-details
         [intention]="intentionResource.value()"
+        [showHelp]="showHelp()"
         (viewIntentionEvent)="this.viewIntention($event)"
         ></app-intention-details>
     </mat-card-content>

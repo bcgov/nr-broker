@@ -39,18 +39,24 @@
 
 .intention-flex-container {
   display: flex;
-  align-items: center;
-  margin: 16px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 32px;
 }
 
 .intention-flex-container button {
   margin-right: 16px;
 }
 
-.intention-flex-container {
-  margin: 32px;
-}
-
 .intention-flex-container > .intention-panel {
   width: 100%;
+}
+
+.slide-toggle-section {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
 }
