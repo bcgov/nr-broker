@@ -14,6 +14,9 @@ import { CatalogGraphSyncService } from './sync/catalog-graph-sync.service';
 import { CatalogInstanceSyncService } from './sync/catalog-instance-sync.service';
 import { CatalogSyncService } from './sync/catalog-sync.service';
 import { PolicyModule } from '../policy/policy.module';
+import { GraphReindexService } from './graph-reindex.service';
+import { GraphReindexQueueService } from './graph-reindex-queue.service';
+import { GraphReindexWorkerService } from './graph-reindex-worker.service';
 
 /**
  * The graph module allows users to interact with the graph database.
@@ -32,6 +35,9 @@ import { PolicyModule } from '../policy/policy.module';
   controllers: [GraphController],
   providers: [
     GraphService,
+    GraphReindexService,
+    GraphReindexQueueService,
+    GraphReindexWorkerService,
     IntentionSyncService,
     OpensearchSyncService,
     CatalogGraphSyncService,

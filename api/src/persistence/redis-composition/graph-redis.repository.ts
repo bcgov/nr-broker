@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RedisClientType, SCHEMA_FIELD_TYPE } from 'redis';
+import { ObjectId } from 'mongodb';
 
 import { GraphRepository } from '../interfaces/graph.repository';
 import { BrokerAccountEntity } from '../entity/broker-account.entity';
@@ -61,6 +62,8 @@ export class GraphRedisRepository implements GraphRepository {
     private readonly util: PersistenceRedisUtilService,
     @InjectRepository(CollectionConfigEntity)
     private readonly collectionConfigRepository: MongoEntityRepository<CollectionConfigEntity>,
+    @InjectRepository(VertexEntity)
+    private readonly vertexRepository: MongoEntityRepository<VertexEntity>,
     @Inject('REDIS_CLIENT') private client: RedisClientType,
   ) {}
 
@@ -196,8 +199,8 @@ export class GraphRedisRepository implements GraphRepository {
     provenance: ProvenanceOrigin,
   ): Promise<VertexEntity> {
     const returnVal = await this.repo.addVertex(vertex, collection, provenance);
-    this.upsertVertexTypeaheadIndex(returnVal);
     this.invalidateCache();
+    this.upsertVertexTypeaheadIndex(returnVal);
     return returnVal;
   }
 
@@ -230,8 +233,8 @@ export class GraphRedisRepository implements GraphRepository {
       ignoreBlankFields,
       provenance,
     );
-    this.upsertVertexTypeaheadIndex(returnVal);
     this.invalidateCache();
+    this.upsertVertexTypeaheadIndex(returnVal);
     return returnVal;
   }
 
@@ -245,8 +248,8 @@ export class GraphRedisRepository implements GraphRepository {
   public async deleteVertex(id: string): Promise<GraphDeleteResponseDto> {
     const vertex = await this.getVertex(id);
     const returnVal = await this.repo.deleteVertex(id);
-    this.removeVertexTypeaheadIndex(vertex);
     this.invalidateCache();
+    this.removeVertexTypeaheadIndex(vertex);
     return returnVal;
   }
 
@@ -367,12 +370,13 @@ export class GraphRedisRepository implements GraphRepository {
   // SORTABLE
   //   $.name AS name TAG
 
-  public async reindexCache() {
-    // console.log('reindexCache');
+  public async beginReindexCache(): Promise<void> {
     try {
       await this.client.ft.dropIndex('idx:collection_json', { DD: true });
-    } catch (e: any) {
-      // ignore -- may just be first time creating index
+    } catch (error) {
+      if (!(error instanceof Error) || !/unknown index name/i.test(error.message)) {
+        throw error;
+      }
     }
     await this.client.ft.create(
       'idx:collection_json',
@@ -401,17 +405,29 @@ export class GraphRedisRepository implements GraphRepository {
         PREFIX: 'collection_json:',
       },
     );
-    const data = await this.getData(false);
-    await Promise.all(
-      data.vertices.map((vertex) =>
-        this.upsertVertexTypeaheadIndex(vertex as unknown as VertexEntity),
-      ),
+  }
+
+  public async reindexCacheBatch(after: string | null, limit: number): Promise<string | null> {
+    const configs = await this.collectionConfigRepository.findAll();
+    const vertices = await this.vertexRepository.find(
+      {
+        collection: { $in: configs.map((config) => config.collection) },
+        ...(after ? { _id: { $gt: new ObjectId(after) } } : {}),
+      },
+      { orderBy: { _id: 'ASC' }, limit },
     );
+    const results = await Promise.allSettled(
+      vertices.map((vertex) => this.upsertVertexTypeaheadIndex(vertex)),
+    );
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure?.status === 'rejected') {
+      throw failure.reason;
+    }
+    return vertices.length === limit ? vertices[vertices.length - 1]._id.toString() : null;
+  }
 
-    // Invalidate cached data as well
+  public async finishReindexCache(): Promise<void> {
     await this.invalidateCache();
-
-    return true;
   }
 
   public async saveUserWatch(
@@ -473,6 +489,9 @@ export class GraphRedisRepository implements GraphRepository {
       return;
     }
     const config = await this.getCollectionConfig(vertex.collection);
+    if (!config) {
+      throw new Error(`Missing collection configuration for ${vertex.collection}.`);
+    }
     const textValues = [];
     const parentName = await this.getParentVertexName(config, vertex);
 
@@ -494,7 +513,7 @@ export class GraphRedisRepository implements GraphRepository {
       textValues.push(vertex.name);
     }
 
-    this.client.json.set(this.toClientJsonKey(vertex), '$', {
+    await this.client.json.set(this.toClientJsonKey(vertex), '$', {
       text: textValues,
       id: vertex.id.toString(),
       name: vertex.name,
@@ -526,7 +545,7 @@ export class GraphRedisRepository implements GraphRepository {
   }
 
   private async removeVertexTypeaheadIndex(vertex: VertexEntity) {
-    this.client.json.del(this.toClientJsonKey(vertex));
+    await this.client.json.del(this.toClientJsonKey(vertex));
   }
 
   private toClientJsonKey(vertex: VertexEntity) {

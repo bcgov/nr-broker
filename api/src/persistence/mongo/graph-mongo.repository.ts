@@ -1791,7 +1791,15 @@ export class GraphMongoRepository implements GraphRepository {
   }
   /* eslint-enable @typescript-eslint/no-unused-vars */
 
-  public reindexCache(): Promise<boolean> {
+  public beginReindexCache(): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+
+  public reindexCacheBatch(): Promise<string | null> {
+    throw new Error('Method not implemented.');
+  }
+
+  public finishReindexCache(): Promise<void> {
     throw new Error('Method not implemented.');
   }
 

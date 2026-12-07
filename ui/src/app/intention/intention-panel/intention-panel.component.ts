@@ -1,4 +1,4 @@
-import { Component, effect, input, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, input, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,6 +6,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { ClipboardModule } from '@angular/cdk/clipboard';
@@ -25,6 +26,7 @@ import { ActionContentComponent } from '../action-content/action-content.compone
     MatIconModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
+    MatSlideToggleModule,
     ClipboardModule,
     IntentionDetailsComponent,
     ActionContentComponent,
@@ -39,6 +41,7 @@ export class IntentionPanelComponent {
   private readonly intentionApi = inject(IntentionApiService);
 
   id = input.required<string>();
+  readonly showHelp = signal(false);
 
   intentionResource = httpResource<IntentionDto>(() => {
     return this.intentionApi.getIntentionArgs(this.id());

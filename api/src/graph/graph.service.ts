@@ -54,6 +54,7 @@ import { ProvenanceEmbeddable } from '../persistence/entity/provenance.embeddabl
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
 import { ProvenanceOrigin } from '../persistence/entity/provenance-origin';
 import { PolicyService } from '../policy/policy.service';
+import { GraphReindexService } from './graph-reindex.service';
 
 @Injectable()
 export class GraphService {
@@ -65,6 +66,7 @@ export class GraphService {
     private readonly redisService: RedisService,
     private readonly validatorUtil: ValidatorUtil,
     private readonly policyService: PolicyService,
+    private readonly reindexService: GraphReindexService,
   ) {}
 
   public async getData(
@@ -1048,7 +1050,8 @@ export class GraphService {
   }
 
   public async reindexCache() {
-    return this.graphRepository.reindexCache();
+    await this.reindexService.start();
+    return { message: 'Graph reindex queued.' };
   }
 
   public async getEdgeConfigByVertex(
