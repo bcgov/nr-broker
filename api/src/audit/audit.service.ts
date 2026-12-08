@@ -12,6 +12,7 @@ import { VertexInsertDto } from '../persistence/dto/vertex.dto';
 import { VertexEntity } from '../persistence/entity/vertex.entity';
 import { IntentionEntity } from '../intention/entity/intention.entity';
 import { ActionEmbeddable } from '../intention/entity/action.embeddable';
+import { CloudEmbeddable } from '../intention/entity/cloud.embeddable';
 import { ActionErrorDto } from '../intention/dto/action-error.dto';
 import { ArtifactEmbeddable } from '../intention/entity/artifact.embeddable';
 import { UserEmbeddable } from '../intention/entity/user.embeddable';
@@ -848,6 +849,17 @@ export class AuditService {
     };
   }
 
+  private mapCloud(cloud?: CloudEmbeddable) {
+    if (!cloud) {
+      return undefined;
+    }
+
+    return {
+      ...(cloud.source ? { origin: cloud.source } : {}),
+      target: cloud.target,
+    };
+  }
+
   /**
    * Map function generator for adding intention action fields to ECS document
    * @param action The action DTO
@@ -862,7 +874,7 @@ export class AuditService {
       return merge(
         ecsObj,
         this.removeEmpty({
-          cloud: action.cloud,
+          cloud: this.mapCloud(action.cloud),
           labels: {
             action_id: action.id,
             target_project: action.service.target

@@ -2,6 +2,15 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service';
 import { AxiosError } from 'axios';
+import { createMock } from '@golevelup/ts-vitest';
+import { AuditStreamerService } from './audit-streamer.service';
+import { UserUtil } from '../util/user.util';
+import { ActionEmbeddable, ENVIRONMENT_NAMES } from '../intention/entity/action.embeddable';
+import { CloudEmbeddable } from '../intention/entity/cloud.embeddable';
+import { IntentionEntity } from '../intention/entity/intention.entity';
+import { IntentionServiceEmbeddable } from '../intention/entity/intention-service.embeddable';
+import { TransactionEmbeddable } from '../intention/entity/transaction.embeddable';
+import { EventEmbeddable } from '../intention/entity/event.embeddable';
 
 describe('AuditService', () => {
   let service: AuditService;
@@ -20,6 +29,45 @@ describe('AuditService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it.each([
+    {
+      cloud: CloudEmbeddable.fromDto({
+        source: { provider: 'aws', region: 'source-region', propStrategy: 'merge' },
+        target: { provider: 'azure', region: 'target-region', propStrategy: 'replace' },
+      }),
+      expected: {
+        origin: { provider: 'aws', region: 'source-region', propStrategy: 'merge', prop: {} },
+        target: { provider: 'azure', region: 'target-region', propStrategy: 'replace', prop: {} },
+      },
+    },
+    {
+      cloud: CloudEmbeddable.fromDto({ target: { provider: 'azure' } }),
+      expected: { target: { provider: 'azure', prop: {} } },
+    },
+    { cloud: undefined, expected: undefined },
+  ])('maps action clouds to audit origin and target', ({ cloud, expected }) => {
+    const stream = createMock<AuditStreamerService>();
+    const auditService = new AuditService(stream, createMock<UserUtil>());
+    const intention = {
+      event: new EventEmbeddable('test', 'test'),
+      transaction: new TransactionEmbeddable('transaction-hash', 'transaction-token'),
+    } as IntentionEntity;
+    const action = {
+      id: 'action-id',
+      cloud,
+      service: new IntentionServiceEmbeddable(ENVIRONMENT_NAMES.TEST, 'service', 'project'),
+      trace: new TransactionEmbeddable('trace-hash', 'trace-token'),
+    } as ActionEmbeddable;
+
+    auditService.recordIntentionActionLifecycle(undefined, intention, action, 'start');
+
+    const document = JSON.parse(JSON.stringify(stream.putRecord.mock.calls[0][0]));
+    expect(document.cloud).toEqual(expected);
+    if (document.cloud) {
+      expect(document.cloud).not.toHaveProperty('source');
+    }
   });
 
   it('records GitHub catalog diagnostics as a dedicated audit event', () => {
