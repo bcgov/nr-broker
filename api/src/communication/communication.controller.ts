@@ -10,7 +10,7 @@ import {
 import { ApiQuery, ApiResponse } from '@nestjs/swagger';
 
 import { RedisService } from '../redis/redis.service';
-import { Roles } from '../roles.decorator';
+import { RequireGlobalAction } from '../global-action.decorator';
 import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
 import { CommunicationQueueService } from './communication-queue.service';
 
@@ -35,7 +35,7 @@ export class CommunicationController {
    * This is used to test the communication queue functionality.
    */
   @Post('test')
-  @Roles('admin')
+  @RequireGlobalAction('communication:test')
   @UseGuards(BrokerOidcAuthGuard)
   @HttpCode(204)
   @ApiResponse({

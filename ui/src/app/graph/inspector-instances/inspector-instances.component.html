@@ -8,12 +8,12 @@
       (click)="openServiceInstances()">
       Instances
     </button>
-    @if (permission.hasAdmin()) {
+    @if (permission.can('graph:vertex:add')) {
       <div class="header-buttons">
         <button
           mat-button
           (click)="openInstanceDialog()"
-          [disabled]="!permission.hasAdmin()">Add Instances</button>
+          [disabled]="!permission.can('graph:vertex:add')">Add Instances</button>
       </div>
     }
   </div>

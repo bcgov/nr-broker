@@ -36,7 +36,7 @@ import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
 import { BrokerJwtAuthGuard } from '../auth/broker-jwt-auth.guard';
 import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { AccountService } from './account.service';
-import { Roles } from '../roles.decorator';
+import { RequireGlobalAction } from '../global-action.decorator';
 import { AllowOwner } from '../allow-owner.decorator';
 import { UserRolesDto } from './dto/user-roles.dto';
 import { AccountPermission } from '../account-permission.decorator';
@@ -125,7 +125,7 @@ export class CollectionController {
    */
   @Post('user/import')
   @UseGuards(BrokerCombinedAuthGuard)
-  @Roles('admin')
+  @RequireGlobalAction('collection:user:import')
   @AccountPermission('enableUserImport')
   @ApiBearerAuth()
   @UsePipes(
@@ -167,7 +167,7 @@ export class CollectionController {
   }
 
   @Post(':collection/:id/sync')
-  @Roles('admin')
+  @RequireGlobalAction('collection:sync')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollectionFromParamKey: 'collection',
@@ -205,7 +205,7 @@ export class CollectionController {
   }
 
   @Post('broker-account/:id/token')
-  @Roles('admin')
+  @RequireGlobalAction('collection:broker-account:token:generate')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollection: 'brokerAccount',
@@ -236,7 +236,7 @@ export class CollectionController {
   }
 
   @Delete('broker-account/:id/token')
-  @Roles('admin')
+  @RequireGlobalAction('collection:broker-account:token:revoke')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollection: 'brokerAccount',
@@ -256,7 +256,7 @@ export class CollectionController {
   }
 
   @Post('broker-account/:id/usage')
-  @Roles('admin')
+  @RequireGlobalAction('collection:broker-account:usage:view')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollection: 'brokerAccount',
@@ -299,7 +299,7 @@ export class CollectionController {
   }
 
   @Get('service/:id/secure')
-  @Roles('admin')
+  @RequireGlobalAction('collection:service:secure:view')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollection: 'service',
@@ -357,7 +357,7 @@ export class CollectionController {
   }
 
   @Post(':collection/:id/tags/:tag')
-  @Roles('admin')
+  @RequireGlobalAction('collection:tag:edit')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollectionFromParamKey: 'collection',
@@ -379,7 +379,7 @@ export class CollectionController {
   }
 
   @Put(':collection/:id/tags')
-  @Roles('admin')
+  @RequireGlobalAction('collection:tag:edit')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollectionFromParamKey: 'collection',
@@ -401,7 +401,7 @@ export class CollectionController {
   }
 
   @Delete(':collection/:id/tags/:tag')
-  @Roles('admin')
+  @RequireGlobalAction('collection:tag:edit')
   @AllowOwner({
     graphObjectType: 'collection',
     graphObjectCollectionFromParamKey: 'collection',

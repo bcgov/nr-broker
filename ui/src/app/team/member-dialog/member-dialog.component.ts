@@ -109,7 +109,7 @@ export class MemberDialogComponent implements OnInit, OnDestroy {
   userCount = signal(0);
   isOwner = signal(false);
   readonly canManageRoles = computed(
-    () => this.permission.hasAdmin() || this.permission.hasTeamAdmin() || this.isOwner(),
+    () => this.permission.can('team:role:manage') || this.isOwner(),
   );
   modified = signal(false);
 

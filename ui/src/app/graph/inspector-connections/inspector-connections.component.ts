@@ -40,7 +40,6 @@ export class InspectorConnectionsComponent {
   readonly configRecord = inject<CollectionConfigNameRecord>(CONFIG_RECORD);
 
   readonly comboData = input.required<CollectionCombo<any>>();
-  readonly hasAdmin = input.required<boolean>();
   readonly hideRestricted = input<boolean>(true);
 
   readonly selected = output<EdgeDto | VertexDto>();

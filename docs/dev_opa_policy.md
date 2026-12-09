@@ -45,7 +45,8 @@ A bundle is a tar archive that, alongside the Rego sources and a manifest,
 carries the compiled `policy.wasm`. `scripts/setenv-backend-dev.sh` builds the
 bundle from `opa/policies` and points `OPA_WASM_FILE` at it, so local
 development loads the policies automatically. The Broker bundle exposes the
-entrypoints `broker/graph/provenance` and `broker/graph/provenance/allow`.
+entrypoints `broker/graph/provenance`, `broker/graph/provenance/allow`, and
+`broker/global/allowed/actions`.
 
 ## Evaluating a policy
 
@@ -79,6 +80,10 @@ The Rego sources live in `opa/policies`:
   rule decides whether an update may modify an item based on the item's
   provenance records. It is the policy `GraphService.isUpdateFromOriginAllowed` evaluates.
 
+- `global/`: the `broker/global/allowed/actions` entrypoint, which lists the
+  global actions a user may perform based on the user's roles. See
+  [Global actions](#global-actions).
+
 Build and test the policies from the repository root with the OPA CLI:
 
 ```bash
@@ -105,6 +110,41 @@ The backend reads the bundle once at startup, so restart the backend after a
 policy change to pick it up. The production image builds the same bundle during
 `podman build` (see the `opa` stage in the Dockerfile) and bakes it in at
 `/config/opa/bundle.tar.gz`, with `OPA_WASM_FILE` pointed at it by default.
+
+## Global actions
+
+A global action is something a user may do that does not refer to one object,
+for example adding a vertex or managing team roles. Object level access (team
+owners, `sudo`, `update`, and so on) is separate and still comes from the graph.
+
+The policy documents in `opa/policies/global` decide the actions per role:
+
+| File | Role in the token | Allowed global actions |
+| --- | --- | --- |
+| `regular_user.rego` | Every user | `team:create` |
+| `team_admin.rego` | `team_admin` | Regular user actions and `team:role:manage` |
+| `broker_admin.rego` | `admin` | All actions (`catalog.rego`) |
+
+`allowed.rego` is the entrypoint. It takes `{"roles": [...]}` and returns the
+sorted list of allowed actions. A role without a policy document is ignored, so
+a new role never causes an error and gets the regular user actions only. To
+support a new role, add a policy document and map the role name to it in
+`role_actions` in `allowed.rego`. To add an action, add it to `catalog.rego` and
+to `GLOBAL_ACTIONS` in `api/src/policy/dto/global-action.dto.ts`; a unit test
+fails when the two lists differ.
+
+The allowed actions are static for a logged in user, so they are evaluated once
+per set of roles (`GlobalActionService`) and cached. The decision is audited when
+it is first evaluated.
+
+- **API**: mark a route with `@RequireGlobalAction('graph:edge:add')`
+  (`api/src/global-action.decorator.ts`). `BrokerOidcAuthGuard` allows the
+  request when the user holds every listed action; the other `@Allow...`
+  decorators (owner, body value, empty edges, team role change) still apply when
+  the user does not. When no policy is loaded, no global actions are allowed.
+- **UI**: `GET /v1/collection/user/self` returns the user's `globalActions` once
+  at start up. Use `PermissionService.can('graph:edge:add')` instead of checking
+  role names.
 
 ## Decision log
 

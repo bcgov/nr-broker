@@ -8,12 +8,12 @@
         <button
           mat-button
           (click)="addEdge.emit()"
-          [disabled]="!hasAdmin()">Add</button>
+          [disabled]="!permission.can('graph:edge:add')">Add</button>
       }
       <button
         mat-button
         (click)="deleteEdges.emit(connections())"
-        [disabled]="!hasAdmin() || (connections() | keyvalue)?.length === 0">Delete</button>
+        [disabled]="!permission.can('graph:edge:delete') || (connections() | keyvalue)?.length === 0">Delete</button>
     </div>
   }
 </div>

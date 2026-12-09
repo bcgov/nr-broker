@@ -63,7 +63,7 @@ export class EdgeBrowserComponent implements OnInit, OnDestroy {
 
   public edgeId = input('');
 
-  readonly hasAdmin = this.permission.hasAdmin();
+  readonly canRemoveProvenance = this.permission.can('graph:edge:provenance:delete');
   hasDelete = signal(false);
   hasUpdate = signal(false);
   showHelp = signal(false);

@@ -19,11 +19,16 @@ import {
   AllowBodyValueArgs,
 } from '../allow-body-value.decorator';
 import {
-  ALLOW_TEAM_ADMIN_METADATA_KEY,
-  AllowTeamAdminArgs,
-} from '../allow-team-admin.decorator';
-import { ROLES_METADATA_KEY } from '../roles.decorator';
-import { ALLOW_EMPTY_EDGE_METADATA_KEY } from '../allow-empty-edges.decorator';
+  ALLOW_TEAM_ROLE_CHANGE_METADATA_KEY,
+  AllowTeamRoleChangeArgs,
+} from '../allow-team-role-change.decorator';
+import { GLOBAL_ACTION_METADATA_KEY } from '../global-action.decorator';
+import {
+  ALLOW_EMPTY_EDGE_METADATA_KEY,
+  AllowEmptyEdgesArgs,
+} from '../allow-empty-edges.decorator';
+import { GlobalAction } from '../policy/dto/global-action.dto';
+import { GlobalActionService } from '../policy/global-action.service';
 import { normalizeCollectionName } from '../persistence/dto/collection-name.util';
 
 /**
@@ -39,13 +44,14 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     private readonly graphRepository: GraphRepository,
     private readonly util: PersistenceUtilService,
     private readonly reflector: Reflector,
+    private readonly globalActionService: GlobalActionService,
   ) {
     super();
   }
 
-  private async isTeamAdminEdgeChange(
+  private async isTeamRoleChange(
     request: any,
-    args: AllowTeamAdminArgs,
+    args: AllowTeamRoleChangeArgs,
   ): Promise<boolean> {
     const user = await this.collectionRepository.getCollectionByKeyValue(
       'user',
@@ -96,16 +102,16 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     if (!request.isAuthenticated()) {
       throw new UnauthorizedException();
     }
-    const roles = this.reflector.get<string[]>(
-      ROLES_METADATA_KEY,
+    const allowedActions = this.globalActionService.getAllowedActionsForUserInfo(
+      request.user.userinfo,
+    );
+    const requiredActions = this.reflector.get<GlobalAction[]>(
+      GLOBAL_ACTION_METADATA_KEY,
       context.getHandler(),
     );
     if (
-      !roles ||
-      (request.user.userinfo.client_roles &&
-        roles.every((role) =>
-          request.user.userinfo.client_roles.includes(role),
-        ))
+      !requiredActions ||
+      requiredActions.every((action) => allowedActions.has(action))
     ) {
       return true;
     }
@@ -116,29 +122,36 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     if (
       allowBodyValues &&
       allowBodyValues.some(
-        (test) => delve(request.body, test.path) === test.value,
+        (test) =>
+          allowedActions.has(test.action) &&
+          delve(request.body, test.path) === test.value,
       )
     ) {
       return true;
     }
 
-    const allowTeamAdmin = this.reflector.get<AllowTeamAdminArgs>(
-      ALLOW_TEAM_ADMIN_METADATA_KEY,
+    const allowTeamRoleChange = this.reflector.get<AllowTeamRoleChangeArgs>(
+      ALLOW_TEAM_ROLE_CHANGE_METADATA_KEY,
       context.getHandler(),
     );
     if (
-      allowTeamAdmin &&
-      request.user.userinfo.client_roles?.includes('team_admin') &&
-      (await this.isTeamAdminEdgeChange(request, allowTeamAdmin))
+      allowTeamRoleChange &&
+      allowedActions.has('team:role:manage') &&
+      (await this.isTeamRoleChange(request, allowTeamRoleChange))
     ) {
       return true;
     }
 
-    const emptyEdges = this.reflector.get<string[]>(
+    const emptyEdges = this.reflector.get<AllowEmptyEdgesArgs>(
       ALLOW_EMPTY_EDGE_METADATA_KEY,
       context.getHandler(),
     );
-    if (emptyEdges && request.body && request.body.target) {
+    if (
+      emptyEdges &&
+      allowedActions.has(emptyEdges.action) &&
+      request.body &&
+      request.body.target
+    ) {
       const vertex = await this.graphRepository.getVertex(request.body.target);
       const info = await this.graphRepository.getVertexInfo(
         request.body.target,
@@ -148,7 +161,7 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
         vertex &&
         info.incoming === 0 &&
         info.outgoing === 0 &&
-        emptyEdges.indexOf(vertex.collection) !== -1
+        emptyEdges.collections.includes(vertex.collection)
       ) {
         return true;
       }

@@ -19,7 +19,6 @@ describe('InspectorConnectionsComponent', () => {
     fixture = TestBed.createComponent(InspectorConnectionsComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('comboData', { vertex: { collection: 'service' }, collection: {}, upstream: [], downstream: [] } as any);
-    fixture.componentRef.setInput('hasAdmin', false);
     fixture.detectChanges();
   });
 
