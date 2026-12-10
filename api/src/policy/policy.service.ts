@@ -198,12 +198,6 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
     error: unknown,
     source?: string,
   ): void {
-    this.logger.debug(
-      `OPA policy ${outcome}: ${entrypoint}${
-        error instanceof Error ? ` (${error.message})` : ''
-      }`,
-      result,
-    );
     this.auditService.recordPolicyDecision(entrypoint, outcome, result, error, {
       source,
     });
