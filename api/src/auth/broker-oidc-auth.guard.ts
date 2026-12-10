@@ -66,7 +66,12 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     const edges: { source: string; target: string }[] = [];
 
     if (args.edgeFrom === 'body' || args.edgeFrom === 'both') {
-      if (!request.body?.source || !request.body?.target) {
+      if (
+        typeof request.body?.source !== 'string' ||
+        typeof request.body?.target !== 'string' ||
+        !request.body.source ||
+        !request.body.target
+      ) {
         return false;
       }
       edges.push({
