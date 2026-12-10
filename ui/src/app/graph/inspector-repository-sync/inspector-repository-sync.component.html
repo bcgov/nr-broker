@@ -68,7 +68,7 @@
             (click)="sync(action)"
             [disabled]="!hasSudo() || !isEnabled(action.requiredEnabledProperty)">Sync</button>
 
-          @if (hasAdmin()) {
+          @if (permission.can('collection:sync')) {
             <button
               mat-stroked-button
               (click)="sync(action, true)"

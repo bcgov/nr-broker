@@ -26,7 +26,7 @@ import { GraphService } from './graph.service';
 import { OpensearchSyncService } from './sync/opensearch-sync.service';
 import { RedisService } from '../redis/redis.service';
 import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
-import { Roles } from '../roles.decorator';
+import { RequireGlobalAction } from '../global-action.decorator';
 import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { EdgeInsertDto } from '../persistence/dto/edge.dto';
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
@@ -37,6 +37,7 @@ import {
   CollectionNames,
 } from '../persistence/dto/collection-dto-union.type';
 import { AllowBodyValue } from '../allow-body-value.decorator';
+import { AllowTeamRoleChange } from '../allow-team-role-change.decorator';
 import { AllowEmptyEdges } from '../allow-empty-edges.decorator';
 import { PersistenceCacheInterceptor } from '../persistence/persistence-cache.interceptor';
 import { PersistenceCacheKey } from '../persistence/persistence-cache-key.decorator';
@@ -164,7 +165,7 @@ export class GraphController {
   @HttpCode(202)
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
-  @Roles('admin')
+  @RequireGlobalAction('graph:cache:reset')
   cacheReset() {
     return this.graph.reindexCache();
   }
@@ -172,14 +173,15 @@ export class GraphController {
   @Post('sync-collection')
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
-  @Roles('admin')
+  @RequireGlobalAction('graph:sync')
   syncCollection() {
     return this.graphSync.runCollectionSync();
   }
 
   @Post('edge')
-  @Roles('admin')
-  @AllowEmptyEdges('team')
+  @RequireGlobalAction('graph:edge:add')
+  @AllowEmptyEdges({ action: 'team:create', collections: ['team'] })
+  @AllowTeamRoleChange({ edgeFrom: 'body' })
   @AllowOwner({
     graphObjectType: 'vertex',
     graphIdFromBodyPath: 'target',
@@ -228,7 +230,8 @@ export class GraphController {
   }
 
   @Put('edge/:id')
-  @Roles('admin')
+  @RequireGlobalAction('graph:edge:edit')
+  @AllowTeamRoleChange({ edgeFrom: 'both' })
   @AllowOwner({
     graphObjectType: 'edge',
     graphIdFromParamKey: 'id',
@@ -253,7 +256,8 @@ export class GraphController {
   }
 
   @Delete('edge/:id')
-  @Roles('admin')
+  @RequireGlobalAction('graph:edge:delete')
+  @AllowTeamRoleChange({ edgeFrom: 'param' })
   @AllowOwner({
     graphObjectType: 'edge',
     graphIdFromParamKey: 'id',
@@ -269,7 +273,7 @@ export class GraphController {
   }
 
   @Delete('edge/:id/provenance/:type')
-  @Roles('admin')
+  @RequireGlobalAction('graph:edge:provenance:delete')
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   deleteEdgeProvenance(
@@ -281,11 +285,12 @@ export class GraphController {
   }
 
   @Post('vertex')
-  @Roles('admin')
+  @RequireGlobalAction('graph:vertex:add')
   @AllowBodyValue([
     {
       path: 'collection',
       value: 'team',
+      action: 'team:create',
     },
   ])
   @UseGuards(BrokerOidcAuthGuard)
@@ -328,7 +333,7 @@ export class GraphController {
   }
 
   @Put('vertex/:id')
-  @Roles('admin')
+  @RequireGlobalAction('graph:vertex:edit')
   @AllowOwner({
     graphObjectType: 'vertex',
     graphIdFromParamKey: 'id',
@@ -356,7 +361,7 @@ export class GraphController {
   }
 
   @Delete('vertex/:id')
-  @Roles('admin')
+  @RequireGlobalAction('graph:vertex:delete')
   @AllowOwner({
     graphObjectType: 'vertex',
     graphIdFromParamKey: 'id',
@@ -372,7 +377,7 @@ export class GraphController {
   }
 
   @Delete('vertex/:id/provenance/:type')
-  @Roles('admin')
+  @RequireGlobalAction('graph:vertex:provenance:delete')
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   deleteVertexProvenance(

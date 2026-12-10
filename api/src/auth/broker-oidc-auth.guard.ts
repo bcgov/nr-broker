@@ -18,8 +18,18 @@ import {
   ALLOW_BODY_VALUE_METADATA_KEY,
   AllowBodyValueArgs,
 } from '../allow-body-value.decorator';
-import { ROLES_METADATA_KEY } from '../roles.decorator';
-import { ALLOW_EMPTY_EDGE_METADATA_KEY } from '../allow-empty-edges.decorator';
+import {
+  ALLOW_TEAM_ROLE_CHANGE_METADATA_KEY,
+  AllowTeamRoleChangeArgs,
+} from '../allow-team-role-change.decorator';
+import { ALLOW_TEAM_USER_SYNC_METADATA_KEY } from '../allow-team-user-sync.decorator';
+import { GLOBAL_ACTION_METADATA_KEY } from '../global-action.decorator';
+import {
+  ALLOW_EMPTY_EDGE_METADATA_KEY,
+  AllowEmptyEdgesArgs,
+} from '../allow-empty-edges.decorator';
+import { GlobalAction } from '../policy/dto/global-action.dto';
+import { GlobalActionService } from '../policy/global-action.service';
 import { normalizeCollectionName } from '../persistence/dto/collection-name.util';
 
 /**
@@ -35,8 +45,62 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     private readonly graphRepository: GraphRepository,
     private readonly util: PersistenceUtilService,
     private readonly reflector: Reflector,
+    private readonly globalActionService: GlobalActionService,
   ) {
     super();
+  }
+
+  private async isTeamRoleChange(
+    request: any,
+    args: AllowTeamRoleChangeArgs,
+  ): Promise<boolean> {
+    const user = await this.collectionRepository.getCollectionByKeyValue(
+      'user',
+      'guid',
+      delve(request.user.userinfo, OAUTH2_CLIENT_MAP_GUID),
+    );
+    if (!user) {
+      return false;
+    }
+    const selfVertex = user.vertex.toString();
+    const edges: { source: string; target: string }[] = [];
+
+    if (args.edgeFrom === 'body' || args.edgeFrom === 'both') {
+      if (
+        typeof request.body?.source !== 'string' ||
+        typeof request.body?.target !== 'string' ||
+        !request.body.source ||
+        !request.body.target
+      ) {
+        return false;
+      }
+      edges.push({
+        source: request.body.source.toString(),
+        target: request.body.target.toString(),
+      });
+    }
+    if (args.edgeFrom === 'param' || args.edgeFrom === 'both') {
+      const stored = await this.graphRepository.getEdge(request.params.id);
+      if (!stored) {
+        return false;
+      }
+      edges.push({
+        source: stored.source.toString(),
+        target: stored.target.toString(),
+      });
+    }
+
+    for (const edge of edges) {
+      if (edge.source.toLowerCase() === selfVertex || edge.target.toLowerCase() === selfVertex) {
+        return false;
+      }
+      const source = await this.graphRepository.getVertex(edge.source);
+      const target = await this.graphRepository.getVertex(edge.target);
+      if (source?.collection !== 'user' || target?.collection !== 'team') {
+        return false;
+      }
+    }
+    return true;
   }
 
   async canActivate(context: ExecutionContext) {
@@ -44,16 +108,16 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     if (!request.isAuthenticated()) {
       throw new UnauthorizedException();
     }
-    const roles = this.reflector.get<string[]>(
-      ROLES_METADATA_KEY,
+    const allowedActions = this.globalActionService.getAllowedActionsForUserInfo(
+      request.user.userinfo,
+    );
+    const requiredActions = this.reflector.get<GlobalAction[]>(
+      GLOBAL_ACTION_METADATA_KEY,
       context.getHandler(),
     );
     if (
-      !roles ||
-      (request.user.userinfo.client_roles &&
-        roles.every((role) =>
-          request.user.userinfo.client_roles.includes(role),
-        ))
+      !requiredActions ||
+      requiredActions.every((action) => allowedActions.has(action))
     ) {
       return true;
     }
@@ -64,17 +128,47 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     if (
       allowBodyValues &&
       allowBodyValues.some(
-        (test) => delve(request.body, test.path) === test.value,
+        (test) =>
+          allowedActions.has(test.action) &&
+          delve(request.body, test.path) === test.value,
       )
     ) {
       return true;
     }
 
-    const emptyEdges = this.reflector.get<string[]>(
+    const allowTeamRoleChange = this.reflector.get<AllowTeamRoleChangeArgs>(
+      ALLOW_TEAM_ROLE_CHANGE_METADATA_KEY,
+      context.getHandler(),
+    );
+    if (
+      allowTeamRoleChange &&
+      allowedActions.has('team:role:manage') &&
+      (await this.isTeamRoleChange(request, allowTeamRoleChange))
+    ) {
+      return true;
+    }
+
+    const allowTeamUserSync = this.reflector.get<boolean>(
+      ALLOW_TEAM_USER_SYNC_METADATA_KEY,
+      context.getHandler(),
+    );
+    if (allowTeamUserSync && allowedActions.has('team:role:manage')) {
+      const vertex = await this.graphRepository.getVertex(request.params.id);
+      if (vertex?.collection === 'team') {
+        return true;
+      }
+    }
+
+    const emptyEdges = this.reflector.get<AllowEmptyEdgesArgs>(
       ALLOW_EMPTY_EDGE_METADATA_KEY,
       context.getHandler(),
     );
-    if (emptyEdges && request.body && request.body.target) {
+    if (
+      emptyEdges &&
+      allowedActions.has(emptyEdges.action) &&
+      request.body &&
+      request.body.target
+    ) {
       const vertex = await this.graphRepository.getVertex(request.body.target);
       const info = await this.graphRepository.getVertexInfo(
         request.body.target,
@@ -84,7 +178,7 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
         vertex &&
         info.incoming === 0 &&
         info.outgoing === 0 &&
-        emptyEdges.indexOf(vertex.collection) !== -1
+        emptyEdges.collections.includes(vertex.collection)
       ) {
         return true;
       }

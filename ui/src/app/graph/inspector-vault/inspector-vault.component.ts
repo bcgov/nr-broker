@@ -47,7 +47,7 @@ export class InspectorVaultComponent {
         width: '500px',
         data: {
           service: this.service(),
-          showMasked: this.permission.hasAdmin(),
+          showMasked: this.permission.can('collection:service:secure:view'),
         },
       })
       .afterClosed()

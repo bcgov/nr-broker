@@ -109,7 +109,7 @@
           [showHelp]="showHelp()"
           [timestamps]="edgeResource.value().timestamps"
           [provenance]="edgeResource.value().provenance"
-          [canRemove]="hasAdmin"
+          [canRemove]="canRemoveProvenance"
           (removeRecord)="removeProvenance($event)"></app-inspector-provenance>
       </mat-card-content>
     </mat-card>

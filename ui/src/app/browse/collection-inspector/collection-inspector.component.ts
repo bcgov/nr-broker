@@ -125,7 +125,7 @@ export class CollectionInspectorComponent implements OnInit, OnDestroy {
   private readonly graphApi = inject(GraphApiService);
   private readonly graphUtil = inject(GraphUtilService);
   private readonly collectionApi = inject(CollectionApiService);
-  private readonly permission = inject(PermissionService);
+  readonly permission = inject(PermissionService);
   private readonly user = inject<UserSelfDto>(CURRENT_USER);
   private readonly configRecord = inject<CollectionConfigNameRecord>(CONFIG_RECORD);
   private readonly syncQueueConfigRecord = inject<Record<string, SyncQueueConfigDto>>(
@@ -192,11 +192,10 @@ export class CollectionInspectorComponent implements OnInit, OnDestroy {
   });
 
   readonly canManageMembers = computed(() => {
-    return this.permission.hasAdmin() || this.isOwner();
+    return this.permission.can('team:role:manage') || this.isOwner();
   });
 
   // Permissions
-  hasAdmin = signal(false);
   hasDelete = signal(false);
   hasSudo = signal(false);
   hasUpdate = signal(false);
@@ -246,7 +245,6 @@ export class CollectionInspectorComponent implements OnInit, OnDestroy {
       this.comboData.set(comboData as CollectionCombo<any>);
       this.graphApi.getUserPermissions().subscribe((permissions) => {
         this.permissions.set(permissions);
-        this.hasAdmin.set(this.permission.hasAdmin());
         this.hasSudo.set(this.permission.hasSudo(
           permissions,
           this.comboData()?.collection.vertex,
