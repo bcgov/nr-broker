@@ -18,3 +18,5 @@ Roles only decide which global actions a user may perform. The `opa/policies/glo
 ## Enforcement
 
 The API allows a route marked with `@AllowTeamRoleChange` (add, edit, and delete edge in `graph.controller.ts`) when the user holds `team:role:manage`, checked in `BrokerOidcAuthGuard`. For edits, both the stored edge and the requested edge must be user to team edges that do not involve the requesting user.
+
+The team member dialog queues a user sync after changes through `POST /v1/collection/team/:id/sync-users` (`:id` is the team vertex id). The route is marked `@AllowTeamUserSync`, so users with `team:role:manage` may call it for team vertices only; other users need `collection:sync` or `sudo` on the team.

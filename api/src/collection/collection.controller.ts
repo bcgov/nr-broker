@@ -38,6 +38,7 @@ import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { AccountService } from './account.service';
 import { RequireGlobalAction } from '../global-action.decorator';
 import { AllowOwner } from '../allow-owner.decorator';
+import { AllowTeamUserSync } from '../allow-team-user-sync.decorator';
 import { UserRolesDto } from './dto/user-roles.dto';
 import { AccountPermission } from '../account-permission.decorator';
 import { CollectionSearchQuery } from './dto/collection-search-query.dto';
@@ -164,6 +165,24 @@ export class CollectionController {
     return this.accountService.getRegisteryJwts(id) as unknown as Promise<
       JwtRegistryDto[]
     >;
+  }
+
+  /**
+   * Queue user sync for a team by vertex id after membership changes
+   */
+  @Post('team/:id/sync-users')
+  @RequireGlobalAction('collection:sync')
+  @AllowTeamUserSync()
+  @AllowOwner({
+    graphObjectType: 'vertex',
+    graphIdFromParamKey: 'id',
+    permission: 'sudo',
+  })
+  @UseGuards(BrokerOidcAuthGuard)
+  async syncTeamUsers(
+    @Param('id', new ParseObjectIdPipe()) id: string,
+  ): Promise<void> {
+    await this.collectionSyncService.refreshTeamUsersByVertex(id);
   }
 
   @Post(':collection/:id/sync')

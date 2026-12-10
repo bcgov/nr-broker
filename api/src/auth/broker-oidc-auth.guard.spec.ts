@@ -2,6 +2,7 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ALLOW_BODY_VALUE_METADATA_KEY } from '../allow-body-value.decorator';
+import { ALLOW_TEAM_USER_SYNC_METADATA_KEY } from '../allow-team-user-sync.decorator';
 import { GLOBAL_ACTION_METADATA_KEY } from '../global-action.decorator';
 import { GlobalAction } from '../policy/dto/global-action.dto';
 import { GlobalActionService } from '../policy/global-action.service';
@@ -70,6 +71,41 @@ describe('BrokerOidcAuthGuard global actions', () => {
       ['team:create'],
     );
     expect(await guard.canActivate(createContext(request()))).toBe(false);
+  });
+
+  it('allows team user sync only for team vertices with team:role:manage', async () => {
+    const metadata = {
+      [GLOBAL_ACTION_METADATA_KEY]: ['collection:sync'],
+      [ALLOW_TEAM_USER_SYNC_METADATA_KEY]: true,
+    };
+    const id = '507f1f77bcf86cd799439011';
+    const syncRequest = { ...request(), params: { id } };
+    const guardFor = (collection: string, allowed: GlobalAction[]) => {
+      const reflector = {
+        get: vi.fn((key: string) => metadata[key as keyof typeof metadata]),
+      } as unknown as Reflector;
+      const globalActionService = {
+        getAllowedActionsForUserInfo: vi.fn(() => new Set(allowed)),
+      } as unknown as GlobalActionService;
+      return new BrokerOidcAuthGuard(
+        {} as never,
+        { getVertex: vi.fn(async () => ({ collection })) } as never,
+        {} as never,
+        reflector,
+        globalActionService,
+      );
+    };
+
+    expect(
+      await guardFor('team', ['team:role:manage']).canActivate(
+        createContext(syncRequest),
+      ),
+    ).toBe(true);
+    expect(
+      await guardFor('project', ['team:role:manage']).canActivate(
+        createContext(syncRequest),
+      ),
+    ).toBe(false);
   });
 
   it('applies a body value only when the user holds its action', async () => {

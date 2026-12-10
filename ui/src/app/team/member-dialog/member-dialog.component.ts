@@ -262,7 +262,7 @@ export class MemberDialogComponent implements OnInit, OnDestroy {
         );
 
         if (userSyncQueueEnabled) {
-          this.collectionApi.refreshCollectionUsers('team', this.data.vertex).subscribe();
+          this.collectionApi.refreshTeamUsers(this.data.vertex).subscribe();
         } else {
           // Skip user refresh
         }

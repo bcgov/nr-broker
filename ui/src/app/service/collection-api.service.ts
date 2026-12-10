@@ -208,10 +208,11 @@ export class CollectionApiService {
     );
   }
 
-  public refreshCollectionUsers(
-    name: keyof CollectionDtoUnion, id: string,
-  ) {
-    return this.syncCollection(name, id, { type: 'users' });
+  public refreshTeamUsers(vertexId: string) {
+    return this.http.post<void>(
+      `${environment.apiUrl}/v1/collection/team/${vertexId}/sync-users`,
+      null,
+    );
   }
 
   public syncCollection(

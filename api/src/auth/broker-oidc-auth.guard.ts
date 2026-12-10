@@ -22,6 +22,7 @@ import {
   ALLOW_TEAM_ROLE_CHANGE_METADATA_KEY,
   AllowTeamRoleChangeArgs,
 } from '../allow-team-role-change.decorator';
+import { ALLOW_TEAM_USER_SYNC_METADATA_KEY } from '../allow-team-user-sync.decorator';
 import { GLOBAL_ACTION_METADATA_KEY } from '../global-action.decorator';
 import {
   ALLOW_EMPTY_EDGE_METADATA_KEY,
@@ -85,7 +86,7 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
     }
 
     for (const edge of edges) {
-      if (edge.source === selfVertex || edge.target === selfVertex) {
+      if (edge.source.toLowerCase() === selfVertex || edge.target.toLowerCase() === selfVertex) {
         return false;
       }
       const source = await this.graphRepository.getVertex(edge.source);
@@ -140,6 +141,17 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
       (await this.isTeamRoleChange(request, allowTeamRoleChange))
     ) {
       return true;
+    }
+
+    const allowTeamUserSync = this.reflector.get<boolean>(
+      ALLOW_TEAM_USER_SYNC_METADATA_KEY,
+      context.getHandler(),
+    );
+    if (allowTeamUserSync && allowedActions.has('team:role:manage')) {
+      const vertex = await this.graphRepository.getVertex(request.params.id);
+      if (vertex?.collection === 'team') {
+        return true;
+      }
     }
 
     const emptyEdges = this.reflector.get<AllowEmptyEdgesArgs>(
