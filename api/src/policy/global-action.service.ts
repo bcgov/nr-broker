@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import delve from 'dlv';
-import { OAUTH2_CLIENT_MAP_ROLES } from '../constants';
 import { GlobalAction } from './dto/global-action.dto';
 import { PolicyService } from './policy.service';
+import { UserUtil } from '../util/user.util';
 
 const MAX_CACHED_ROLE_SETS = 500;
 
@@ -55,9 +54,6 @@ export class GlobalActionService {
   }
 
   static rolesFromUserInfo(userinfo: unknown): string[] {
-    const roles = delve(userinfo as object, OAUTH2_CLIENT_MAP_ROLES, []);
-    return Array.isArray(roles)
-      ? roles.filter((role): role is string => typeof role === 'string')
-      : [];
+    return UserUtil.rolesFromUserInfo(userinfo);
   }
 }

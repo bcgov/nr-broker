@@ -14,6 +14,16 @@ import { UserAliasEmbeddable } from '../persistence/entity/user.entity';
 
 @Injectable()
 export class UserUtil {
+  /**
+   * Roles claim from OIDC userinfo as an array of strings.
+   */
+  public static rolesFromUserInfo(userInfo: unknown): string[] {
+    const roles = delve(userInfo as object, OAUTH2_CLIENT_MAP_ROLES, []);
+    return Array.isArray(roles)
+      ? roles.filter((role): role is string => typeof role === 'string')
+      : [];
+  }
+
   public mapUserToUserRolesDto(
     vertex: string,
     userInfo: any,
@@ -27,7 +37,7 @@ export class UserUtil {
     userRoles.email = delve(userInfo, OAUTH2_CLIENT_MAP_EMAIL);
     userRoles.guid = delve(userInfo, OAUTH2_CLIENT_MAP_GUID);
     userRoles.name = delve(userInfo, OAUTH2_CLIENT_MAP_NAME);
-    userRoles.roles = delve(userInfo, OAUTH2_CLIENT_MAP_ROLES, []);
+    userRoles.roles = UserUtil.rolesFromUserInfo(userInfo);
     userRoles.username = delve(
       userInfo,
       OAUTH2_CLIENT_MAP_USERNAME,
