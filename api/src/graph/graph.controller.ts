@@ -31,14 +31,18 @@ import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { EdgeInsertDto } from '../persistence/dto/edge.dto';
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
 import { VertexInsertDto } from '../persistence/dto/vertex.dto';
-import { AllowOwner } from '../allow-owner.decorator';
+import {
+  AllowAnyOf,
+  allowAlternateGlobalActionForBodyValue,
+  allowAlternateGlobalActionForUnconnectedTarget,
+  allowGlobalActions,
+  allowGraphPermission,
+  allowTeamRoleManageForEdge,
+} from '../allow.decorator';
 import {
   CollectionDtoUnion,
   CollectionNames,
 } from '../persistence/dto/collection-dto-union.type';
-import { AllowBodyValue } from '../allow-body-value.decorator';
-import { AllowTeamRoleChange } from '../allow-team-role-change.decorator';
-import { AllowEmptyEdges } from '../allow-empty-edges.decorator';
 import { PersistenceCacheInterceptor } from '../persistence/persistence-cache.interceptor';
 import { PersistenceCacheKey } from '../persistence/persistence-cache-key.decorator';
 import { PersistenceCacheSuffix } from '../persistence/persistence-cache-suffix.decorator';
@@ -179,14 +183,16 @@ export class GraphController {
   }
 
   @Post('edge')
-  @RequireGlobalAction('graph:edge:add')
-  @AllowEmptyEdges({ action: 'team:create', collections: ['team'] })
-  @AllowTeamRoleChange({ edgeFrom: 'body' })
-  @AllowOwner({
-    graphObjectType: 'vertex',
-    graphIdFromBodyPath: 'target',
-    permission: 'update',
-  })
+  @AllowAnyOf(
+    allowGlobalActions('graph:edge:add'),
+    allowAlternateGlobalActionForUnconnectedTarget({ action: 'team:create', collections: ['team'] }),
+    allowTeamRoleManageForEdge({ edgeFrom: 'body' }),
+    allowGraphPermission({
+      graphObjectType: 'vertex',
+      graphIdFromBodyPath: 'target',
+      permission: 'update',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   @UsePipes(new ValidationPipe({ transform: true }))
@@ -230,13 +236,15 @@ export class GraphController {
   }
 
   @Put('edge/:id')
-  @RequireGlobalAction('graph:edge:edit')
-  @AllowTeamRoleChange({ edgeFrom: 'both' })
-  @AllowOwner({
-    graphObjectType: 'edge',
-    graphIdFromParamKey: 'id',
-    permission: 'update',
-  })
+  @AllowAnyOf(
+    allowGlobalActions('graph:edge:edit'),
+    allowTeamRoleManageForEdge({ edgeFrom: 'both' }),
+    allowGraphPermission({
+      graphObjectType: 'edge',
+      graphIdFromParamKey: 'id',
+      permission: 'update',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   @UsePipes(new ValidationPipe({ transform: true }))
@@ -256,13 +264,15 @@ export class GraphController {
   }
 
   @Delete('edge/:id')
-  @RequireGlobalAction('graph:edge:delete')
-  @AllowTeamRoleChange({ edgeFrom: 'param' })
-  @AllowOwner({
-    graphObjectType: 'edge',
-    graphIdFromParamKey: 'id',
-    permission: 'delete',
-  })
+  @AllowAnyOf(
+    allowGlobalActions('graph:edge:delete'),
+    allowTeamRoleManageForEdge({ edgeFrom: 'param' }),
+    allowGraphPermission({
+      graphObjectType: 'edge',
+      graphIdFromParamKey: 'id',
+      permission: 'delete',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   deleteEdge(
@@ -285,14 +295,14 @@ export class GraphController {
   }
 
   @Post('vertex')
-  @RequireGlobalAction('graph:vertex:add')
-  @AllowBodyValue([
-    {
+  @AllowAnyOf(
+    allowGlobalActions('graph:vertex:add'),
+    allowAlternateGlobalActionForBodyValue({
       path: 'collection',
       value: 'team',
       action: 'team:create',
-    },
-  ])
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   @UsePipes(
@@ -333,13 +343,15 @@ export class GraphController {
   }
 
   @Put('vertex/:id')
-  @RequireGlobalAction('graph:vertex:edit')
-  @AllowOwner({
-    graphObjectType: 'vertex',
-    graphIdFromParamKey: 'id',
-    permission: 'update',
-    sudoMaskKey: 'sudo',
-  })
+  @AllowAnyOf(
+    allowGlobalActions('graph:vertex:edit'),
+    allowGraphPermission({
+      graphObjectType: 'vertex',
+      graphIdFromParamKey: 'id',
+      permission: 'update',
+      sudoMaskKey: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   @UsePipes(
@@ -361,12 +373,14 @@ export class GraphController {
   }
 
   @Delete('vertex/:id')
-  @RequireGlobalAction('graph:vertex:delete')
-  @AllowOwner({
-    graphObjectType: 'vertex',
-    graphIdFromParamKey: 'id',
-    permission: 'delete',
-  })
+  @AllowAnyOf(
+    allowGlobalActions('graph:vertex:delete'),
+    allowGraphPermission({
+      graphObjectType: 'vertex',
+      graphIdFromParamKey: 'id',
+      permission: 'delete',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
   deleteVertex(

@@ -1,9 +1,13 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
-import { ALLOW_BODY_VALUE_METADATA_KEY } from '../allow-body-value.decorator';
-import { ALLOW_TEAM_USER_SYNC_METADATA_KEY } from '../allow-team-user-sync.decorator';
-import { GLOBAL_ACTION_METADATA_KEY } from '../global-action.decorator';
+import {
+  ALLOW_METADATA_KEY,
+  allowAlternateGlobalActionForBodyValue,
+  allowGlobalActions,
+  allowGraphPermission,
+  allowTeamRoleManageForTeam,
+} from '../allow.decorator';
 import { GlobalAction } from '../policy/dto/global-action.dto';
 import { GlobalActionService } from '../policy/global-action.service';
 import { BrokerOidcAuthGuard } from './broker-oidc-auth.guard';
@@ -52,14 +56,14 @@ describe('BrokerOidcAuthGuard global actions', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('allows routes that require no global action', async () => {
+  it('allows authenticated users on routes without allow rules', async () => {
     const guard = createGuard({}, []);
     expect(await guard.canActivate(createContext(request()))).toBe(true);
   });
 
   it('allows a route when the user holds every required action', async () => {
     const guard = createGuard(
-      { [GLOBAL_ACTION_METADATA_KEY]: ['graph:edge:add'] },
+      { [ALLOW_METADATA_KEY]: [allowGlobalActions('graph:edge:add')] },
       ['graph:edge:add'],
     );
     expect(await guard.canActivate(createContext(request()))).toBe(true);
@@ -67,7 +71,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('denies a route when the user lacks a required action', async () => {
     const guard = createGuard(
-      { [GLOBAL_ACTION_METADATA_KEY]: ['graph:edge:add'] },
+      { [ALLOW_METADATA_KEY]: [allowGlobalActions('graph:edge:add')] },
       ['team:create'],
     );
     expect(await guard.canActivate(createContext(request()))).toBe(false);
@@ -75,8 +79,10 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('allows team user sync only for team vertices with team:role:manage', async () => {
     const metadata = {
-      [GLOBAL_ACTION_METADATA_KEY]: ['collection:sync'],
-      [ALLOW_TEAM_USER_SYNC_METADATA_KEY]: true,
+      [ALLOW_METADATA_KEY]: [
+        allowGlobalActions('collection:sync'),
+        allowTeamRoleManageForTeam(),
+      ],
     };
     const id = '507f1f77bcf86cd799439011';
     const syncRequest = { ...request(), params: { id } };
@@ -110,9 +116,13 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('applies a body value only when the user holds its action', async () => {
     const metadata = {
-      [GLOBAL_ACTION_METADATA_KEY]: ['graph:vertex:add'],
-      [ALLOW_BODY_VALUE_METADATA_KEY]: [
-        { path: 'collection', value: 'team', action: 'team:create' },
+      [ALLOW_METADATA_KEY]: [
+        allowGlobalActions('graph:vertex:add'),
+        allowAlternateGlobalActionForBodyValue({
+          path: 'collection',
+          value: 'team',
+          action: 'team:create',
+        }),
       ],
     };
     const body = { collection: 'team' };
@@ -128,6 +138,56 @@ describe('BrokerOidcAuthGuard global actions', () => {
     expect(
       await createGuard(metadata, ['team:create']).canActivate(
         createContext(request({ collection: 'project' })),
+      ),
+    ).toBe(false);
+  });
+
+  it('allows when any rule matches and checks graph permission rules last', async () => {
+    const metadata = {
+      [ALLOW_METADATA_KEY]: [
+        allowGraphPermission({
+          graphObjectType: 'vertex',
+          graphIdFromParamKey: 'id',
+        }),
+        allowAlternateGlobalActionForBodyValue({
+          path: 'collection',
+          value: 'team',
+          action: 'team:create',
+        }),
+      ],
+    };
+    const getCollectionByKeyValue = vi.fn();
+    const reflector = {
+      get: vi.fn((key: string) => metadata[key as keyof typeof metadata]),
+    } as unknown as Reflector;
+    const guard = new BrokerOidcAuthGuard(
+      { getCollectionByKeyValue } as never,
+      {} as never,
+      {} as never,
+      reflector,
+      {
+        getAllowedActionsForUserInfo: vi.fn(() => new Set(['team:create'])),
+      } as never,
+    );
+
+    expect(
+      await guard.canActivate(
+        createContext(request({ collection: 'team' })),
+      ),
+    ).toBe(true);
+    expect(getCollectionByKeyValue).not.toHaveBeenCalled();
+  });
+
+  it('denies when rules are set but none match', async () => {
+    const metadata = {
+      [ALLOW_METADATA_KEY]: [
+        allowGlobalActions('graph:vertex:add'),
+        allowTeamRoleManageForTeam(),
+      ],
+    };
+    expect(
+      await createGuard(metadata, ['team:create']).canActivate(
+        createContext(request()),
       ),
     ).toBe(false);
   });

@@ -137,11 +137,16 @@ The allowed actions are static for a logged in user, so they are evaluated once
 per set of roles (`GlobalActionService`) and cached. The decision is audited when
 it is first evaluated.
 
-- **API**: mark a route with `@RequireGlobalAction('graph:edge:add')`
-  (`api/src/global-action.decorator.ts`). `BrokerOidcAuthGuard` allows the
-  request when the user holds every listed action; the other `@Allow...`
-  decorators (owner, body value, empty edges, team role change) still apply when
-  the user does not. When no policy is loaded, no global actions are allowed.
+- **API**: mark a route with `@AllowAnyOf(allowGlobalActions('graph:edge:add'), ...)`
+  (`api/src/allow.decorator.ts`). `BrokerOidcAuthGuard` allows the request when
+  any of the rules match and denies it when none do. `allowGlobalActions` needs
+  at least one action and the user must hold every listed action. The other
+  rules are alternatives: graph permission, alternate global action for body
+  value, alternate global action for unconnected target, and team role manage
+  for edge or team. `@RequireGlobalAction('graph:edge:add')`
+  (`api/src/global-action.decorator.ts`) is shorthand for a route whose only
+  rule is `allowGlobalActions`. A route with neither decorator only requires an
+  authenticated user. When no policy is loaded, no global actions are allowed.
 - **UI**: `GET /v1/collection/user/self` returns the user's `globalActions` once
   at start up. Use `PermissionService.can('graph:edge:add')` instead of checking
   role names.

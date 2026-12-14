@@ -1,12 +1,11 @@
-import { SetMetadata } from '@nestjs/common';
 import { GlobalAction } from './policy/dto/global-action.dto';
-
-export const GLOBAL_ACTION_METADATA_KEY = 'global-action';
+import { AllowAnyOf, allowGlobalActions } from './allow.decorator';
 
 /**
- * Allows the request when the logged in user is allowed all of the given
- * global actions by the global actions policy. Other `@Allow...` decorators
- * can still allow the request when the user does not hold the actions.
+ * Shorthand for `@AllowAnyOf(allowGlobalActions(...actions))`: allows the
+ * request when the user holds every one of the given global actions and denies
+ * it otherwise. Combine with `@AllowAnyOf` to add alternative rules.
  */
-export const RequireGlobalAction = (...args: GlobalAction[]) =>
-  SetMetadata(GLOBAL_ACTION_METADATA_KEY, args);
+export const RequireGlobalAction = (
+  ...actions: [GlobalAction, ...GlobalAction[]]
+) => AllowAnyOf(allowGlobalActions(...actions));
