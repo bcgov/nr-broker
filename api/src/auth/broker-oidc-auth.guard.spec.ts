@@ -2,12 +2,12 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ALLOW_METADATA_KEY,
+  REQUIRE_METADATA_KEY,
   allowAlternateGlobalActionForBodyValue,
   allowGlobalActions,
   allowGraphPermission,
   allowTeamRoleManageForTeam,
-} from '../allow.decorator';
+} from '../require.decorator';
 import { GlobalAction } from '../policy/dto/global-action.dto';
 import { GlobalActionService } from '../policy/global-action.service';
 import { BrokerOidcAuthGuard } from './broker-oidc-auth.guard';
@@ -63,7 +63,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('allows a route when the user holds every required action', async () => {
     const guard = createGuard(
-      { [ALLOW_METADATA_KEY]: [allowGlobalActions('graph:edge:add')] },
+      { [REQUIRE_METADATA_KEY]: [allowGlobalActions('graph:edge:add')] },
       ['graph:edge:add'],
     );
     expect(await guard.canActivate(createContext(request()))).toBe(true);
@@ -71,7 +71,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('denies a route when the user lacks a required action', async () => {
     const guard = createGuard(
-      { [ALLOW_METADATA_KEY]: [allowGlobalActions('graph:edge:add')] },
+      { [REQUIRE_METADATA_KEY]: [allowGlobalActions('graph:edge:add')] },
       ['team:create'],
     );
     expect(await guard.canActivate(createContext(request()))).toBe(false);
@@ -79,7 +79,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('allows team user sync only for team vertices with team:role:manage', async () => {
     const metadata = {
-      [ALLOW_METADATA_KEY]: [
+      [REQUIRE_METADATA_KEY]: [
         allowGlobalActions('collection:sync'),
         allowTeamRoleManageForTeam(),
       ],
@@ -116,7 +116,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('applies a body value only when the user holds its action', async () => {
     const metadata = {
-      [ALLOW_METADATA_KEY]: [
+      [REQUIRE_METADATA_KEY]: [
         allowGlobalActions('graph:vertex:add'),
         allowAlternateGlobalActionForBodyValue({
           path: 'collection',
@@ -144,7 +144,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('allows when any rule matches and checks graph permission rules last', async () => {
     const metadata = {
-      [ALLOW_METADATA_KEY]: [
+      [REQUIRE_METADATA_KEY]: [
         allowGraphPermission({
           graphObjectType: 'vertex',
           graphIdFromParamKey: 'id',
@@ -180,7 +180,7 @@ describe('BrokerOidcAuthGuard global actions', () => {
 
   it('denies when rules are set but none match', async () => {
     const metadata = {
-      [ALLOW_METADATA_KEY]: [
+      [REQUIRE_METADATA_KEY]: [
         allowGlobalActions('graph:vertex:add'),
         allowTeamRoleManageForTeam(),
       ],

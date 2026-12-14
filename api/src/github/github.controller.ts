@@ -7,9 +7,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { RequireGlobalAction } from '../require.decorator';
 
 import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
-import { RequireGlobalAction } from '../global-action.decorator';
 import { GithubCatalogService } from './github-catalog.service';
 
 @Controller({

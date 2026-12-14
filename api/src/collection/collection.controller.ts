@@ -36,13 +36,12 @@ import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
 import { BrokerJwtAuthGuard } from '../auth/broker-jwt-auth.guard';
 import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { AccountService } from './account.service';
-import { RequireGlobalAction } from '../global-action.decorator';
 import {
-  AllowAnyOf,
+  RequireAnyOf,
   allowGlobalActions,
   allowGraphPermission,
   allowTeamRoleManageForTeam,
-} from '../allow.decorator';
+} from '../require.decorator';
 import { UserRolesDto } from './dto/user-roles.dto';
 import { AccountPermission } from '../account-permission.decorator';
 import { CollectionSearchQuery } from './dto/collection-search-query.dto';
@@ -63,6 +62,7 @@ import { ParseObjectIdPipe } from '../util/parse-objectid.pipe';
 import { CollectionSyncService } from './collection-sync.service';
 import { normalizeCollectionName } from '../persistence/dto/collection-name.util';
 import { CollectionValues } from '../persistence/entity/collection-entity-union.type';
+import { RequireGlobalAction } from '../require.decorator';
 
 @Controller({
   path: 'collection',
@@ -175,7 +175,7 @@ export class CollectionController {
    * Queue user sync for a team by vertex id after membership changes
    */
   @Post('team/:id/sync-users')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:sync'),
     allowTeamRoleManageForTeam(),
     allowGraphPermission({
@@ -192,7 +192,7 @@ export class CollectionController {
   }
 
   @Post(':collection/:id/sync')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:sync'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -232,7 +232,7 @@ export class CollectionController {
   }
 
   @Post('broker-account/:id/token')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:broker-account:token:generate'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -265,7 +265,7 @@ export class CollectionController {
   }
 
   @Delete('broker-account/:id/token')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:broker-account:token:revoke'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -287,7 +287,7 @@ export class CollectionController {
   }
 
   @Post('broker-account/:id/usage')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:broker-account:usage:view'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -332,7 +332,7 @@ export class CollectionController {
   }
 
   @Get('service/:id/secure')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:service:secure:view'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -392,7 +392,7 @@ export class CollectionController {
   }
 
   @Post(':collection/:id/tags/:tag')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:tag:edit'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -416,7 +416,7 @@ export class CollectionController {
   }
 
   @Put(':collection/:id/tags')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:tag:edit'),
     allowGraphPermission({
       graphObjectType: 'collection',
@@ -440,7 +440,7 @@ export class CollectionController {
   }
 
   @Delete(':collection/:id/tags/:tag')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('collection:tag:edit'),
     allowGraphPermission({
       graphObjectType: 'collection',

@@ -1,7 +1,7 @@
 import { CollectionDtoUnion } from './persistence/dto/collection-dto-union.type';
 import { GlobalAction } from './policy/dto/global-action.dto';
 
-export const ALLOW_METADATA_KEY = 'allow';
+export const REQUIRE_METADATA_KEY = 'require';
 
 export interface AllowGraphPermissionBaseArgs {
   graphIdFromBodyPath?: string;
@@ -179,7 +179,7 @@ export const allowGraphPermission = (args: AllowGraphPermissionArgs): AllowGraph
  * authenticated user. Repeated use on a route adds to its rules.
  *
  * @example
- * @AllowAnyOf(
+ * @RequireAnyOf(
  *   allowGlobalActions('graph:edge:add'),
  *   allowTeamRoleManageForEdge({ edgeFrom: 'body' }),
  *   allowGraphPermission({
@@ -189,14 +189,23 @@ export const allowGraphPermission = (args: AllowGraphPermissionArgs): AllowGraph
  *   }),
  * )
  */
-export const AllowAnyOf =
+export const RequireAnyOf =
   (...rules: [AllowRule, ...AllowRule[]]): MethodDecorator =>
     (_target, _key, descriptor) => {
       const existing: AllowRule[] =
-        Reflect.getMetadata(ALLOW_METADATA_KEY, descriptor.value) ?? [];
+        Reflect.getMetadata(REQUIRE_METADATA_KEY, descriptor.value) ?? [];
       Reflect.defineMetadata(
-        ALLOW_METADATA_KEY,
+        REQUIRE_METADATA_KEY,
         [...existing, ...rules],
         descriptor.value,
       );
     };
+
+/**
+ * Shorthand for `@RequireAnyOf(allowGlobalActions(...actions))`: allows the
+ * request when the user holds every one of the given global actions and denies
+ * it otherwise. Combine with `@RequireAnyOf` to add alternative rules.
+ */
+export const RequireGlobalAction = (
+  ...actions: [GlobalAction, ...GlobalAction[]]
+) => RequireAnyOf(allowGlobalActions(...actions));

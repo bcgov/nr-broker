@@ -87,13 +87,13 @@ api/src/
 └── health/  # Health checks
 ```
 
-**Cross-cutting decorators/guards** (top level of `api/src/`, not in a module): `global-action.decorator.ts` (`@RequireGlobalAction`, shorthand for `@AllowAnyOf(allowGlobalActions(...))`), `account-permission.decorator.ts` (`@AccountPermission`), `allow.decorator.ts` (`@AllowAnyOf(...)` with global actions, graph permission, alternate global action for body value, alternate global action for unconnected target, and team role manage for edge or team rules), and `access-logs.middleware.ts` (HTTP access audit via `AuditService`).
+**Cross-cutting decorators/guards** (top level of `api/src/`, not in a module): `require.decorator.ts` (`@RequireAnyOf(...)`, and `@RequireGlobalAction` as shorthand for `@RequireAnyOf(allowGlobalActions(...))`, with the `allow…` rule helpers for global actions, graph permission, alternate global action for body value, alternate global action for unconnected target, and team role manage for edge or team rules), `account-permission.decorator.ts` (`@AccountPermission`), and `access-logs.middleware.ts` (HTTP access audit via `AuditService`).
 
 ### Cross-Cutting Concerns
 
 Guards and decorators applied across controllers live at the top level of `api/src/` rather than inside a domain module:
-- **`global-action.decorator.ts`** (`@RequireGlobalAction`; global actions come from the `opa/policies/global` Rego policy by role, see `docs/dev_opa_policy.md`) and **`account-permission.decorator.ts`** (`@AccountPermission`): access control on routes; pair with a broker auth guard (`BrokerCombinedAuthGuard` / `BrokerOidcAuthGuard` / `BrokerJwtAuthGuard`).
-- **`allow.decorator.ts`** (`@AllowAnyOf(...)`, deny unless a rule matches): route access rules (global actions, graph permission, alternate global action for body value, alternate global action for unconnected target, team role manage for edge or team rules).
+- **`require.decorator.ts`** (`@RequireAnyOf(...)`, `@RequireGlobalAction`; global actions come from the `opa/policies/global` Rego policy by role, see `docs/dev_opa_policy.md`) and **`account-permission.decorator.ts`** (`@AccountPermission`): access control on routes; pair with a broker auth guard (`BrokerCombinedAuthGuard` / `BrokerOidcAuthGuard` / `BrokerJwtAuthGuard`).
+- **`require.decorator.ts`** rules (deny unless a rule matches): route access rules (global actions, graph permission, alternate global action for body value, alternate global action for unconnected target, team role manage for edge or team rules).
 - **`access-logs.middleware.ts`**: global HTTP access audit, delegating to `AuditService.recordHttpAccess`.
 - Auth guards live in `api/src/auth/` (`broker-combined-auth.guard.ts`, `broker-oidc-auth.guard.ts`, `broker-jwt-auth.guard.ts`).
 

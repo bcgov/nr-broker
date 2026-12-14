@@ -8,9 +8,9 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { RequireGlobalAction } from '../require.decorator';
 
 import { RedisService } from '../redis/redis.service';
-import { RequireGlobalAction } from '../global-action.decorator';
 import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
 import { CommunicationQueueService } from './communication-queue.service';
 

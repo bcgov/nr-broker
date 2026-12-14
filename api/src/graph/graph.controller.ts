@@ -21,24 +21,24 @@ import { Request } from 'express';
 import { ApiBearerAuth, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { interval, merge, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { RequireGlobalAction } from '../require.decorator';
 
 import { GraphService } from './graph.service';
 import { OpensearchSyncService } from './sync/opensearch-sync.service';
 import { RedisService } from '../redis/redis.service';
 import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
-import { RequireGlobalAction } from '../global-action.decorator';
 import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { EdgeInsertDto } from '../persistence/dto/edge.dto';
 import { ProvenanceType } from '../persistence/dto/provenance.dto';
 import { VertexInsertDto } from '../persistence/dto/vertex.dto';
 import {
-  AllowAnyOf,
+  RequireAnyOf,
   allowAlternateGlobalActionForBodyValue,
   allowAlternateGlobalActionForUnconnectedTarget,
   allowGlobalActions,
   allowGraphPermission,
   allowTeamRoleManageForEdge,
-} from '../allow.decorator';
+} from '../require.decorator';
 import {
   CollectionDtoUnion,
   CollectionNames,
@@ -183,7 +183,7 @@ export class GraphController {
   }
 
   @Post('edge')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('graph:edge:add'),
     allowAlternateGlobalActionForUnconnectedTarget({ action: 'team:create', collections: ['team'] }),
     allowTeamRoleManageForEdge({ edgeFrom: 'body' }),
@@ -236,7 +236,7 @@ export class GraphController {
   }
 
   @Put('edge/:id')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('graph:edge:edit'),
     allowTeamRoleManageForEdge({ edgeFrom: 'both' }),
     allowGraphPermission({
@@ -264,7 +264,7 @@ export class GraphController {
   }
 
   @Delete('edge/:id')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('graph:edge:delete'),
     allowTeamRoleManageForEdge({ edgeFrom: 'param' }),
     allowGraphPermission({
@@ -295,7 +295,7 @@ export class GraphController {
   }
 
   @Post('vertex')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('graph:vertex:add'),
     allowAlternateGlobalActionForBodyValue({
       path: 'collection',
@@ -343,7 +343,7 @@ export class GraphController {
   }
 
   @Put('vertex/:id')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('graph:vertex:edit'),
     allowGraphPermission({
       graphObjectType: 'vertex',
@@ -373,7 +373,7 @@ export class GraphController {
   }
 
   @Delete('vertex/:id')
-  @AllowAnyOf(
+  @RequireAnyOf(
     allowGlobalActions('graph:vertex:delete'),
     allowGraphPermission({
       graphObjectType: 'vertex',

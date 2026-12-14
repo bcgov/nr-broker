@@ -7,14 +7,14 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import delve from 'dlv';
 import {
-  ALLOW_METADATA_KEY,
+  REQUIRE_METADATA_KEY,
   AllowAlternateGlobalActionForBodyValueRule,
   AllowAlternateGlobalActionForUnconnectedTargetRule,
   AllowGraphPermissionRule,
   AllowRule,
   AllowRuleKind,
   AllowTeamRoleManageForEdgeRule,
-} from '../allow.decorator';
+} from '../require.decorator';
 import { OAUTH2_CLIENT_MAP_GUID } from '../constants';
 import { CollectionRepository } from '../persistence/interfaces/collection.repository';
 import { GraphRepository } from '../persistence/interfaces/graph.repository';
@@ -117,7 +117,7 @@ export class BrokerOidcAuthGuard extends AuthGuard(['oidc']) {
       request.user.userinfo,
     );
     const rules = this.reflector.get<AllowRule[] | undefined>(
-      ALLOW_METADATA_KEY,
+      REQUIRE_METADATA_KEY,
       context.getHandler(),
     );
     if (!rules) {
