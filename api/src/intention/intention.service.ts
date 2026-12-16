@@ -185,10 +185,13 @@ export class IntentionService implements OnModuleInit {
       account,
     );
 
-    if (intentionDto.channel) {
+    const channelActions = intentionDto.actions.filter((action) => action.channel);
+    if (channelActions.length > 0) {
       const config = await this.collectionRepository.getCollectionConfigByName('service');
-      if (!config?.watches?.some((watch) => watch.channel === intentionDto.channel)) {
-        throw new BadRequestException(`Notification channel '${intentionDto.channel}' is not configured for services`);
+      for (const action of channelActions) {
+        if (!config?.watches?.some((watch) => watch.channel === action.channel)) {
+          throw new BadRequestException(`Notification channel '${action.channel}' is not configured for services`);
+        }
       }
     }
 
@@ -213,7 +216,7 @@ export class IntentionService implements OnModuleInit {
           'name',
           action.service.name,
         );
-        if (intentionDto.channel && !service?.vertex) {
+        if (action.channel && !service?.vertex) {
           throw new BadRequestException(`Service '${action.service.name}' must exist to use a notification channel`);
         }
         const serviceEmbed = IntentionServiceEmbeddable.fromDto(action.service);
@@ -331,7 +334,6 @@ export class IntentionService implements OnModuleInit {
       transaction.expiry,
       account,
     );
-    intention.channel = intentionDto.channel;
 
     // Validate actions against business rules
     await this.validateActions(intention, account);
@@ -796,16 +798,21 @@ export class IntentionService implements OnModuleInit {
     intention: IntentionEntity,
     outcome: 'failure' | 'success' | 'rejected' | 'unknown',
   ): Promise<void> {
-    if (!intention.channel) {
-      return;
-    }
     const sent = new Set<string>();
     for (const action of intention.actions) {
+      if (action.action === 'package-installation' && action.service.id) {
+        sent.add(`${action.service.id.toString()}:application-deployed`);
+      }
+    }
+    for (const action of intention.actions) {
+      if (!action.channel) {
+        continue;
+      }
       try {
         if (!action.service.id) {
           throw new Error(`Service '${action.service.name}' has no ID`);
         }
-        const key = action.service.id.toString();
+        const key = `${action.service.id.toString()}:${action.channel}`;
         if (sent.has(key)) {
           continue;
         }
@@ -819,10 +826,10 @@ export class IntentionService implements OnModuleInit {
         await this.communicationQueueService.queue(
           'intention-channel-notification',
           service.vertex.toString(),
-          [{ ref: 'watch', value: intention.channel, event: outcome }],
+          [{ ref: 'watch', value: action.channel, event: outcome }],
           'intention-channel-notification',
           {
-            channel: intention.channel,
+            channel: action.channel,
             collectionId: action.service.id.toString(),
             serviceName: action.service.name,
             projectName: action.service.project,
@@ -836,7 +843,7 @@ export class IntentionService implements OnModuleInit {
         sent.add(key);
       } catch (error) {
         this.logger.error(
-          `Unable to queue notification for intention ${intention.id}, channel ${intention.channel}: ${error instanceof Error ? error.message : String(error)}`,
+          `Unable to queue notification for intention ${intention.id}, channel ${action.channel}: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
     }

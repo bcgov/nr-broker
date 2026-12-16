@@ -96,16 +96,17 @@ db.collectionWatchConfig.insertOne({
 
 When a communication event is queued for a `service` vertex, users with the `lead-developer` or `tester` roles on connected teams will receive notifications — unless they have configured explicit watch preferences that override the defaults.
 
-### Intention notification channels
+### Action notification channels
 
-An intention may specify a configured service watch channel to notify watchers
-of each distinct action service when it closes. The notification event is the
-overall intention outcome. The `smoke-test` channel supports the `failure` event; users can opt in
-on the relevant service or an administrator can configure default roles.
-Existing explicit watches override defaults for the entire service, so users
-with saved settings must update them to receive the new channel.
-Any client permitted by the existing action authorization rules can request a
-configured channel; there is no separate per-channel or account allowlist.
+An action may specify a configured service watch channel to notify its
+service's watchers when the intention closes. The notification event is the
+overall intention outcome. The `smoke-test` channel supports the `failure`
+event; users can opt in on the relevant service or an administrator can
+configure default roles. Existing explicit watches override defaults for the
+entire service, so users with saved settings must update them to receive the
+new channel. Any client permitted by the existing action authorization rules
+can request a configured channel; there is no separate per-channel or account
+allowlist.
 
 For an existing database, run
 `scripts/db/add-intention-channel-notifications.js` with `mongosh` connected to
@@ -117,8 +118,9 @@ and deploy the Broker API before clients send
 the new action field. Ensure the notification worker and email delivery are
 configured. A notification enqueue failure is logged and does not undo a closed
 intention; this is not a guaranteed-delivery mechanism.
-Package-installation actions independently notify `application-deployed`;
-requesting that same intention channel can produce duplicate notifications.
+Package-installation actions continue to notify `application-deployed`;
+explicitly requesting that same channel for the same service does not add a
+duplicate notification.
 
 For an end-to-end local test with Mailpit, see
 [Test intention notifications locally](./dev_local_intention_notifications.md).

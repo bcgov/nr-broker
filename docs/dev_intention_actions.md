@@ -14,28 +14,26 @@
 | process-end | Indicates the ending of a process (shutting down of a service) |
 | process-start | Indicates the starting of a process (starting up of a service) |
 
-## Intention notification channels
+## Action notification channels
 
-An intention can optionally set its top-level `channel` to a configured service
-watch channel. Every action service must already exist and have a vertex. When
-the intention closes, Broker notifies watchers of each distinct service using
-the **intention** outcome, even if an action ended earlier. Multiple actions
-for the same service produce one channel notification per intention. If they
-have different project or environment values, the notification uses those from
-the first action for that service.
+An action can optionally set `channel` to a configured service watch channel.
+The action's service must already exist and have a vertex. When the intention
+closes, Broker notifies watchers of that service and channel using the
+**intention** outcome, even if the action ended earlier. Multiple actions for
+the same service and channel produce one notification per intention. A single
+intention can request different channels for different actions or services.
 
-The channel is caller-supplied and uses the existing action authorization rules;
-no separate account or channel authorization is enforced. Account settings may
-allow actions for services outside their configured bindings. The channel must be present in the
-service collection's watch configuration. An unconfigured channel is rejected
-when opening the intention. Notifications require a matching watch event and
-configured recipients; setting a channel alone does not subscribe anyone.
+The channel is caller-supplied and uses the existing action authorization
+rules; no separate account or channel authorization is enforced. Account
+settings may allow actions for services outside their configured bindings. The
+channel must be present in the service collection's watch configuration. An
+unconfigured channel is rejected when opening the intention. Notifications
+require a matching watch event and configured recipients; setting a channel
+alone does not subscribe anyone.
 
 Existing package-installation actions continue to notify the
-`application-deployed` channel independently. Requesting that channel at the
-intention level can send a second notification for a service with a
-package-installation action. Omit the channel if that additional notification
-is not wanted.
+`application-deployed` channel. Explicitly requesting the same channel for the
+same service does not add another notification.
 
 The actions are loosely based on Elastic Common Schema [event.action](https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-action) which is "more specific than" [event.category](https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-category). The [accepted values for event.category](https://www.elastic.co/guide/en/ecs/current/ecs-allowed-values-event-category.html) are a good starting point if you need to add a new value.
 

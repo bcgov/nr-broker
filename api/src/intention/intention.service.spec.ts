@@ -194,9 +194,14 @@ describe('IntentionService', () => {
       const serviceId = new ObjectId();
       const vertexId = new ObjectId();
 
-      function action(id = serviceId, actionName = 'package-configure') {
+      function action(
+        channel?: string,
+        id = serviceId,
+        actionName = 'package-configure',
+      ) {
         return {
           action: actionName,
+          channel,
           lifecycle: 'ended',
           service: {
             id,
@@ -208,37 +213,42 @@ describe('IntentionService', () => {
         };
       }
 
-      function intention(actions: ReturnType<typeof action>[], channel?: string) {
+      function intention(actions: ReturnType<typeof action>[]) {
         return {
           id: 'intention-id',
-          channel,
           actions,
           event: { url: 'https://ci.example/run/1', trigger: { id: 'run-1' } },
           transaction: { start: new Date().toISOString() },
         } as unknown as IntentionEntity;
       }
 
-      it('accepts a non-empty intention channel and rejects an action channel', async () => {
+      it('accepts a non-empty action channel and rejects an intention channel', async () => {
         const payload = {
-          channel: 'smoke-test',
           event: { provider: 'test', reason: 'test' },
           user: { name: 'user' },
           actions: [{
             action: 'package-configure',
             id: 'configure',
+            channel: 'smoke-test',
             provision: [],
             service: { name: 'my-service', project: 'my-project', environment: 'development' },
           }],
         };
         const options = { whitelist: true, forbidNonWhitelisted: true };
         expect(await validate(plainToInstance(IntentionDto, payload), options)).toHaveLength(0);
-        expect(await validate(plainToInstance(IntentionDto, { ...payload, channel: '' }), options))
-          .not.toHaveLength(0);
-        expect(await validate(plainToInstance(IntentionDto, { ...payload, channel: 42 }), options))
+        expect(await validate(plainToInstance(IntentionDto, {
+          ...payload,
+          actions: [{ ...payload.actions[0], channel: '' }],
+        }), options))
           .not.toHaveLength(0);
         expect(await validate(plainToInstance(IntentionDto, {
           ...payload,
-          actions: [{ ...payload.actions[0], channel: 'smoke-test' }],
+          channel: 'smoke-test',
+        }), options))
+          .not.toHaveLength(0);
+        expect(await validate(plainToInstance(IntentionDto, {
+          ...payload,
+          actions: [{ ...payload.actions[0], channel: 42 }],
         }), options)).not.toHaveLength(0);
       });
 
@@ -261,12 +271,12 @@ describe('IntentionService', () => {
         vi.mocked(service['graphRepository'].getBrokerAccountServices).mockResolvedValue([] as never);
         const request = { user: validJwtUser() } as never;
         const dto = {
-          channel: 'smoke-test',
           event: { provider: 'test', reason: 'test' },
           user: { name: 'user' },
           actions: [{
             action: 'package-configure',
             id: 'configure',
+            channel: 'smoke-test',
             provision: [],
             service: { name: 'my-service', project: 'my-project', environment: 'development' },
           }],
@@ -274,13 +284,15 @@ describe('IntentionService', () => {
 
         await service.open(request, dto);
         expect(intentionRepository.addIntention).toHaveBeenCalledWith(
-          expect.objectContaining({ channel: 'smoke-test' }),
+          expect.objectContaining({
+            actions: [expect.objectContaining({ channel: 'smoke-test' })],
+          }),
         );
 
-        dto.channel = 'unconfigured';
+        dto.actions[0].channel = 'unconfigured';
         await expect(service.open(request, dto)).rejects.toThrow('not configured');
 
-        dto.channel = 'smoke-test';
+        dto.actions[0].channel = 'smoke-test';
         dto.actions.push({
           ...dto.actions[0],
           id: 'second',
@@ -292,18 +304,24 @@ describe('IntentionService', () => {
         );
         await expect(service.open(request, dto)).rejects.toThrow("Service 'missing-service' must exist");
 
-        vi.mocked(collectionRepository.getCollectionByKeyValue).mockResolvedValue(null);
-        await expect(service.open(request, dto)).rejects.toThrow('must exist');
-
-        dto.channel = undefined;
+        dto.actions = [dto.actions[0]];
+        dto.actions[0].channel = undefined;
+        vi.mocked(collectionRepository.getCollectionByKeyValue).mockResolvedValue(
+          { _id: serviceId, vertex: vertexId } as never,
+        );
         await expect(service.open(request, dto)).resolves.toBeDefined();
       });
 
-      it('notifies each distinct service once using the intention outcome', async () => {
+      it('notifies each distinct service and channel once using the intention outcome', async () => {
         const secondServiceId = new ObjectId();
         const secondVertexId = new ObjectId();
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
-          intention([action(), action(), action(secondServiceId)], 'smoke-test'),
+          intention([
+            action('smoke-test'),
+            action('smoke-test'),
+            action('other-channel'),
+            action('smoke-test', secondServiceId),
+          ]),
         );
         vi.mocked(collectionRepository.getCollectionById).mockImplementation(async (_collection, id) =>
           ({ vertex: id === secondServiceId.toString() ? secondVertexId : vertexId }) as never,
@@ -311,7 +329,7 @@ describe('IntentionService', () => {
 
         await service.close({} as never, 'token', 'failure', undefined);
 
-        expect(communicationQueueService.queue).toHaveBeenCalledTimes(2);
+        expect(communicationQueueService.queue).toHaveBeenCalledTimes(3);
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
           'intention-channel-notification',
           vertexId.toString(),
@@ -321,6 +339,13 @@ describe('IntentionService', () => {
         );
         expect(intentionRepository.closeIntention).toHaveBeenCalledBefore(
           vi.mocked(communicationQueueService.queue),
+        );
+        expect(communicationQueueService.queue).toHaveBeenCalledWith(
+          'intention-channel-notification',
+          vertexId.toString(),
+          [{ ref: 'watch', value: 'other-channel', event: 'failure' }],
+          'intention-channel-notification',
+          expect.objectContaining({ intention: 'intention-id' }),
         );
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
           'intention-channel-notification',
@@ -334,7 +359,7 @@ describe('IntentionService', () => {
       it('logs a failed enqueue without failing the closed intention', async () => {
         const secondServiceId = new ObjectId();
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
-          intention([action(), action(secondServiceId)], 'smoke-test'),
+          intention([action('smoke-test'), action('smoke-test', secondServiceId)]),
         );
         vi.mocked(collectionRepository.getCollectionById).mockResolvedValue(
           { vertex: vertexId } as never,
@@ -347,7 +372,7 @@ describe('IntentionService', () => {
         expect(communicationQueueService.queue).toHaveBeenCalledTimes(2);
       });
 
-      it('does not queue channel notifications when the intention has no channel', async () => {
+      it('does not queue channel notifications when no action declares one', async () => {
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(intention([action()]));
         await service.close({} as never, 'token', 'failure', undefined);
         expect(communicationQueueService.queue).not.toHaveBeenCalled();
@@ -355,7 +380,7 @@ describe('IntentionService', () => {
 
       it('does not queue channel notifications when closing fails', async () => {
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
-          intention([action()], 'smoke-test'),
+          intention([action('smoke-test')]),
         );
         vi.mocked(intentionRepository.closeIntention).mockResolvedValue(false);
 
@@ -363,9 +388,9 @@ describe('IntentionService', () => {
         expect(communicationQueueService.queue).not.toHaveBeenCalled();
       });
 
-      it('routes the intention outcome to the requested channel', async () => {
+      it('routes the intention outcome to the action channel', async () => {
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
-          intention([action()], 'smoke-test'),
+          intention([action('smoke-test')]),
         );
         vi.mocked(collectionRepository.getCollectionById).mockResolvedValue(
           { vertex: vertexId } as never,
@@ -382,29 +407,22 @@ describe('IntentionService', () => {
         );
       });
 
-      it('keeps deployment notifications separate from an explicitly requested deployment channel', async () => {
-        const install = action(serviceId, 'package-installation');
+      it('keeps deployment notifications and avoids duplicating the deployment channel', async () => {
+        const install = action('application-deployed', serviceId, 'package-installation');
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
-          intention([install], 'application-deployed'),
+          intention([install]),
         );
         vi.mocked(collectionRepository.getCollectionById).mockResolvedValue(
           { vertex: vertexId } as never,
         );
 
         await service.close({} as never, 'token', 'failure', undefined);
-        await vi.waitFor(() => expect(communicationQueueService.queue).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(communicationQueueService.queue).toHaveBeenCalledTimes(1));
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
           'intention-event-notification',
           vertexId.toString(),
           [{ ref: 'watch', value: 'application-deployed', event: 'failure' }],
           'intention-event-notification',
-          expect.any(Object),
-        );
-        expect(communicationQueueService.queue).toHaveBeenCalledWith(
-          'intention-channel-notification',
-          vertexId.toString(),
-          [{ ref: 'watch', value: 'application-deployed', event: 'failure' }],
-          'intention-channel-notification',
           expect.any(Object),
         );
       });

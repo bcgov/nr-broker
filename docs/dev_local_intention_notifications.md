@@ -1,6 +1,6 @@
 # Test intention notifications locally
 
-This guide tests an intention notification from a local Broker instance through
+This guide tests an action notification from a local Broker instance through
 Mailpit, a local SMTP server with a web inbox. Mailpit captures messages instead
 of delivering them to real inboxes.
 
@@ -23,7 +23,8 @@ test: it resets collections. Vault runs in development mode, so rerun
 The examples below use `http://localhost:3000` and the sample `localhost`
 Broker Account, `vault` project and `nr-broker` service. They assume the sample
 data was loaded; substitute an existing account and service if your local data
-differs. The service must exist and have a vertex.
+differs. Any action with a notification channel must reference an existing
+service with a vertex.
 
 ## 2. Add the notification configuration
 
@@ -88,10 +89,10 @@ the local instance at [http://localhost:3000](http://localhost:3000).
 3. Open an authorized local Broker Account and generate an access token. The
    account must be permitted to act on the target service. See
    [Broker Account Tokens](./dev_account_token.md).
-4. Choose an intention user present in the local database. The sample data
-   includes `hgoddard@idp`. For your own user, use the local record's username
-   and domain as `username@domain`; the production identity may not match the
-   local record. See [Intention User Reference](./dev_intention_user.md).
+4. Use `hgoddard@idp` as the intention user when following the sample setup;
+   it is already present in the local sample data. If using different local
+   data, choose a user that exists there. See
+   [Intention User Reference](./dev_intention_user.md).
 
 Keep tokens private. In the terminal where you will run the requests, paste the
 Broker Account token without echoing it:
@@ -104,10 +105,11 @@ printf '\n'
 
 ## 5. Open and close an intention
 
-Replace `hgoddard@idp` and the service details below if needed. This example
-uses the local sample service's `production` environment; it does not contact
-the production Broker. The request deliberately omits the optional trigger
-and URL so it also tests that the email template handles their absence.
+Keep `hgoddard@idp` as written when using the sample data; change the service
+details only if your local data differs. This example uses the local sample
+service's `production` environment; it does not contact the production Broker.
+The request deliberately omits the optional trigger and URL so it also tests
+that the email template handles their absence.
 
 ```bash
 unset RESPONSE INTENTION_TOKEN
@@ -118,10 +120,10 @@ if RESPONSE=$(curl --fail-with-body -sS \
   -d '{
     "event": {"provider": "local-test", "reason": "Test notification"},
     "user": {"name": "hgoddard@idp"},
-    "channel": "smoke-test",
     "actions": [{
       "action": "package-configure",
       "id": "smoke-test",
+      "channel": "smoke-test",
       "provision": [],
       "service": {
         "name": "nr-broker",
@@ -174,20 +176,21 @@ If no email appears:
    close a new intention. Fixing a template does not resend a previous failed
    notification.
 
-   If MongoDB does not start, inspect `podman logs --tail 20 broker-mongo` and
-   check the VM kernel with `podman machine ssh uname -r`. Some MongoDB versions
-   cannot start on Linux kernels 6.19 through 7.0.13; see the
-   [MongoDB production notes](https://www.mongodb.com/docs/manual/administration/production-notes/)
-   before updating the VM or MongoDB image. Do not remove the data volume as a
-   troubleshooting shortcut.
+If MongoDB does not start, inspect `podman logs --tail 20 broker-mongo` and
+check the VM kernel with `podman machine ssh uname -r`. Some MongoDB versions
+cannot start on Linux kernels 6.19 through 7.0.13; see the
+[MongoDB production notes](https://www.mongodb.com/docs/manual/administration/production-notes/)
+before updating the VM or MongoDB image. Do not remove the data volume as a
+troubleshooting shortcut.
 
 Additional checks:
 
 - An unconfigured `channel` should be rejected when opening.
-- Two actions with the same service should produce one channel notification;
-  actions for different services should each produce one.
-- Requesting `application-deployed` alongside a package-installation action
-  can produce duplicate notifications for that service.
+- Two actions with the same service and channel should produce one channel
+  notification; actions for different services can request notifications
+  independently.
+- Requesting `application-deployed` on a package-installation action does not
+  add a duplicate notification for that service.
 - Closing with `success` should not match the `smoke-test` failure watch.
 - From `api/`, run `npm test -- src/communication/intention-channel-template.spec.ts`
   to test rendering with and without the optional fields.
