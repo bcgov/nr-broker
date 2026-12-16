@@ -98,15 +98,17 @@ When a communication event is queued for a `service` vertex, users with the `lea
 
 ### Action notification channels
 
-An action may specify a configured service watch channel to notify its
-service's watchers when the intention closes. The notification event is the
-overall intention outcome. The `smoke-test` channel supports the `failure`
-event; users can opt in on the relevant service or an administrator can
-configure default roles. Existing explicit watches override defaults for the
-entire service, so users with saved settings must update them to receive the
-new channel. Any client permitted by the existing action authorization rules
-can request a configured channel; there is no separate per-channel or account
-allowlist.
+An action may specify a service watch channel to notify its service's watchers
+when the intention closes. The notification event is the overall intention
+outcome. The `smoke-test` channel supports the `failure` event; users can opt in
+on the relevant service or an administrator can configure default roles.
+Existing explicit watches override defaults for the entire service, so users
+with saved settings must update them to receive the new channel. Broker does
+not validate the channel or require the service to exist when opening an
+intention; notifications are delivered only when a matching watch and
+service vertex can be resolved. Any client permitted by the existing action
+authorization rules can specify a channel; there is no separate per-channel or
+account allowlist.
 
 For an existing database, run
 `scripts/db/add-intention-channel-notifications.js` with `mongosh` connected to

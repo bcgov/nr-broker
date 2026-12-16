@@ -17,19 +17,21 @@
 ## Action notification channels
 
 An action can optionally set `channel` to a configured service watch channel.
-The action's service must already exist and have a vertex. When the intention
-closes, Broker notifies watchers of that service and channel using the
-**intention** outcome, even if the action ended earlier. Multiple actions for
-the same service and channel produce one notification per intention. A single
-intention can request different channels for different actions or services.
+When the intention closes, Broker notifies watchers of that service and channel
+using the **intention** outcome, even if the action ended earlier. Multiple
+actions for the same service and channel produce one notification per
+intention. A single intention can request different channels for different
+actions or services.
 
 The channel is caller-supplied and uses the existing action authorization
 rules; no separate account or channel authorization is enforced. Account
 settings may allow actions for services outside their configured bindings. The
-channel must be present in the service collection's watch configuration. An
-unconfigured channel is rejected when opening the intention. Notifications
-require a matching watch event and configured recipients; setting a channel
-alone does not subscribe anyone.
+channel does not need to be present in the service collection's watch
+configuration to open an intention. If no matching watch, service, or service
+vertex can be resolved for notification delivery, the intention still opens
+and closes, but no notification is delivered. Notifications require a matching
+watch event and configured recipients; setting a channel alone does not
+subscribe anyone.
 
 Existing package-installation actions continue to notify the
 `application-deployed` channel. Explicitly requesting the same channel for the

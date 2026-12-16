@@ -71,11 +71,6 @@ db.communicationTemplate.insertMany([
     email: readCommunicationTemplate('intention-event-notification-email.ejs'),
     subject: readCommunicationTemplate('intention-event-notification-subject.ejs'),
   },
-  {
-    key: 'intention-channel-notification',
-    email: readCommunicationTemplate('intention-channel-notification-email.ejs'),
-    subject: readCommunicationTemplate('intention-channel-notification-subject.ejs'),
-  },
 ]);
 
 db.communicationTemplate.createIndex({ key: 1 }, { unique: true });
@@ -535,18 +530,6 @@ result = db.collectionConfig.insertOne({
   name: 'Service',
   hint: 'A service is a software component that runs in an environment.',
   watches: [
-    {
-      channel: 'smoke-test',
-      title: 'Smoke test',
-      description: 'Smoke-test notifications for this service.',
-      events: [
-        {
-          event: 'failure',
-          title: 'Failure',
-          description: 'The smoke test failed and needs attention.',
-        },
-      ],
-    },
     {
       channel: 'application-deployed',
       title: 'Deployment',

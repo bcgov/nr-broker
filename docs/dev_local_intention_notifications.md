@@ -23,8 +23,9 @@ test: it resets collections. Vault runs in development mode, so rerun
 The examples below use `http://localhost:3000` and the sample `localhost`
 Broker Account, `vault` project and `nr-broker` service. They assume the sample
 data was loaded; substitute an existing account and service if your local data
-differs. Any action with a notification channel must reference an existing
-service with a vertex.
+differs. To deliver a notification, the action must reference an existing
+service with a vertex. A missing service or vertex does not block the intention,
+but the notification cannot be delivered.
 
 ## 2. Add the notification configuration
 
@@ -185,7 +186,8 @@ troubleshooting shortcut.
 
 Additional checks:
 
-- An unconfigured `channel` should be rejected when opening.
+- An unconfigured `channel` should be accepted when opening. A notification
+  requires matching watch preferences and recipients.
 - Two actions with the same service and channel should produce one channel
   notification; actions for different services can request notifications
   independently.

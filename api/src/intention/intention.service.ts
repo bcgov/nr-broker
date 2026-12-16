@@ -185,16 +185,6 @@ export class IntentionService implements OnModuleInit {
       account,
     );
 
-    const channelActions = intentionDto.actions.filter((action) => action.channel);
-    if (channelActions.length > 0) {
-      const config = await this.collectionRepository.getCollectionConfigByName('service');
-      for (const action of channelActions) {
-        if (!config?.watches?.some((watch) => watch.channel === action.channel)) {
-          throw new BadRequestException(`Notification channel '${action.channel}' is not configured for services`);
-        }
-      }
-    }
-
     // Convert all actions
     const actions: (
       | BackupActionEmbeddable
@@ -216,9 +206,6 @@ export class IntentionService implements OnModuleInit {
           'name',
           action.service.name,
         );
-        if (action.channel && !service?.vertex) {
-          throw new BadRequestException(`Service '${action.service.name}' must exist to use a notification channel`);
-        }
         const serviceEmbed = IntentionServiceEmbeddable.fromDto(action.service);
         if (service) {
           serviceEmbed.id = service._id;

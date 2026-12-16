@@ -252,16 +252,13 @@ describe('IntentionService', () => {
         }), options)).not.toHaveLength(0);
       });
 
-      it('validates and persists a declared channel on open', async () => {
+      it('accepts channels regardless of watch and service configuration', async () => {
         const accountId = new ObjectId();
         const account = { _id: accountId, vertex: new ObjectId() };
         vi.mocked(service['systemRepository'].getRegisteryJwtByClaimJti).mockResolvedValue(
           { accountId } as never,
         );
         vi.mocked(service['persistenceUtilService'].getEnvMap).mockResolvedValue({} as never);
-        vi.mocked(collectionRepository.getCollectionConfigByName).mockResolvedValue(
-          { watches: [{ channel: 'smoke-test' }] } as never,
-        );
         vi.mocked(collectionRepository.getCollectionByKeyValue).mockResolvedValue(
           { _id: serviceId, vertex: vertexId } as never,
         );
@@ -290,19 +287,17 @@ describe('IntentionService', () => {
         );
 
         dto.actions[0].channel = 'unconfigured';
-        await expect(service.open(request, dto)).rejects.toThrow('not configured');
+        await expect(service.open(request, dto)).resolves.toBeDefined();
 
         dto.actions[0].channel = 'smoke-test';
-        dto.actions.push({
-          ...dto.actions[0],
-          id: 'second',
-          service: { ...dto.actions[0].service, name: 'missing-service' },
-        });
-        vi.mocked(collectionRepository.getCollectionByKeyValue).mockImplementation(
-          async (_collection, _key, name) =>
-            name === 'missing-service' ? null : { _id: serviceId, vertex: vertexId } as never,
+        dto.actions[0].service.name = 'missing-service';
+        vi.mocked(collectionRepository.getCollectionByKeyValue).mockResolvedValue(null as never);
+        await expect(service.open(request, dto)).resolves.toBeDefined();
+        expect(intentionRepository.addIntention).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            actions: [expect.objectContaining({ channel: 'smoke-test' })],
+          }),
         );
-        await expect(service.open(request, dto)).rejects.toThrow("Service 'missing-service' must exist");
 
         dto.actions = [dto.actions[0]];
         dto.actions[0].channel = undefined;
