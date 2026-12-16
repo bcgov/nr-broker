@@ -3,6 +3,7 @@ import {
   IsArray,
   IsBoolean,
   IsDefined,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -26,6 +27,11 @@ import { BrokerJwtDto } from '../../auth/broker-jwt.dto';
 export class IntentionDto {
   id?: string;
   accountId?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  channel?: string;
 
   @ValidateNested()
   @IsDefined()

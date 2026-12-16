@@ -185,6 +185,13 @@ export class IntentionService implements OnModuleInit {
       account,
     );
 
+    if (intentionDto.channel) {
+      const config = await this.collectionRepository.getCollectionConfigByName('service');
+      if (!config?.watches?.some((watch) => watch.channel === intentionDto.channel)) {
+        throw new BadRequestException(`Notification channel '${intentionDto.channel}' is not configured for services`);
+      }
+    }
+
     // Convert all actions
     const actions: (
       | BackupActionEmbeddable
@@ -206,6 +213,9 @@ export class IntentionService implements OnModuleInit {
           'name',
           action.service.name,
         );
+        if (intentionDto.channel && !service?.vertex) {
+          throw new BadRequestException(`Service '${action.service.name}' must exist to use a notification channel`);
+        }
         const serviceEmbed = IntentionServiceEmbeddable.fromDto(action.service);
         if (service) {
           serviceEmbed.id = service._id;
@@ -321,6 +331,7 @@ export class IntentionService implements OnModuleInit {
       transaction.expiry,
       account,
     );
+    intention.channel = intentionDto.channel;
 
     // Validate actions against business rules
     await this.validateActions(intention, account);
@@ -774,7 +785,61 @@ export class IntentionService implements OnModuleInit {
         }
       }
     }
-    return this.intentionRepository.closeIntention(intention);
+    const closed = await this.intentionRepository.closeIntention(intention);
+    if (closed) {
+      await this.sendChannelCommunications(intention, outcome);
+    }
+    return closed;
+  }
+
+  private async sendChannelCommunications(
+    intention: IntentionEntity,
+    outcome: 'failure' | 'success' | 'rejected' | 'unknown',
+  ): Promise<void> {
+    if (!intention.channel) {
+      return;
+    }
+    const sent = new Set<string>();
+    for (const action of intention.actions) {
+      try {
+        if (!action.service.id) {
+          throw new Error(`Service '${action.service.name}' has no ID`);
+        }
+        const key = action.service.id.toString();
+        if (sent.has(key)) {
+          continue;
+        }
+        const service = await this.collectionRepository.getCollectionById(
+          'service',
+          action.service.id.toString(),
+        );
+        if (!service?.vertex) {
+          throw new Error(`Service '${action.service.name}' has no vertex`);
+        }
+        await this.communicationQueueService.queue(
+          'intention-channel-notification',
+          service.vertex.toString(),
+          [{ ref: 'watch', value: intention.channel, event: outcome }],
+          'intention-channel-notification',
+          {
+            channel: intention.channel,
+            collectionId: action.service.id.toString(),
+            serviceName: action.service.name,
+            projectName: action.service.project,
+            environmentName: action.service.environment,
+            outcome,
+            intention: intention.id,
+            eventUrl: intention.event.url,
+            triggerId: intention.event.trigger?.id,
+          },
+        );
+        sent.add(key);
+      } catch (error) {
+        this.logger.error(
+          `Unable to queue notification for intention ${intention.id}, channel ${intention.channel}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
   }
 
   // TODO: Currently only works for package-installation actions

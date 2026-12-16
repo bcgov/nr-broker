@@ -80,6 +80,9 @@ export class IntentionEntity extends BaseEntity {
   @Property({ nullable: true })
   accountId?: ObjectId;
 
+  @Property({ nullable: true })
+  channel?: string;
+
   @Embedded({
     entity: () => [
       BackupActionEmbeddable,
