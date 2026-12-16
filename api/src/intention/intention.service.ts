@@ -803,19 +803,17 @@ export class IntentionService implements OnModuleInit {
         if (sent.has(key)) {
           continue;
         }
-        const service = await this.collectionRepository.getCollectionById(
-          'service',
+        await this.queueServiceNotification(
           action.service.id.toString(),
-        );
-        if (!service?.vertex) {
-          throw new Error(`Service '${action.service.name}' has no vertex`);
-        }
-        await this.communicationQueueService.queue(
+          action.service.name,
+          [{
+            ref: 'watch',
+            value: action.channel,
+            event: outcome,
+          }],
           'intention-channel-notification',
-          service.vertex.toString(),
-          [{ ref: 'watch', value: action.channel, event: outcome }],
           'intention-channel-notification',
-          {
+          async () => ({
             channel: action.channel,
             collectionId: action.service.id.toString(),
             serviceName: action.service.name,
@@ -825,7 +823,7 @@ export class IntentionService implements OnModuleInit {
             intention: intention.id,
             eventUrl: intention.event.url,
             triggerId: intention.event.trigger?.id,
-          },
+          }),
         );
         sent.add(key);
       } catch (error) {
@@ -836,6 +834,35 @@ export class IntentionService implements OnModuleInit {
     }
   }
 
+  private async queueServiceNotification(
+    serviceId: string,
+    serviceName: string,
+    toUsers: Parameters<CommunicationQueueService['queue']>[2],
+    type: string,
+    template: string,
+    getContext: (
+      serviceVertexId: string,
+    ) => Promise<Parameters<CommunicationQueueService['queue']>[4]>,
+  ): Promise<void> {
+    const service = await this.collectionRepository.getCollectionById(
+      'service',
+      serviceId,
+    );
+    if (!service?.vertex) {
+      throw new Error(`Service '${serviceName}' has no vertex`);
+    }
+
+    const serviceVertexId = service.vertex.toString();
+    const context = await getContext(serviceVertexId);
+    await this.communicationQueueService.queue(
+      type,
+      serviceVertexId,
+      toUsers,
+      template,
+      context,
+    );
+  }
+
   // TODO: Currently only works for package-installation actions
   private async sendActionLifecycleCommunication(
     intention: IntentionEntity,
@@ -843,53 +870,49 @@ export class IntentionService implements OnModuleInit {
     outcome: string | undefined,
   ): Promise<boolean> {
     if (action.service.id) {
-      const service = await this.collectionRepository.getCollectionById(
-        'service',
-        action.service.id.toString(),
-      );
-
-      let serviceInstanceUrl: string;
       const instanceName = this.actionUtil.instanceName(action);
-      if (service?.vertex && instanceName) {
-        const serviceInstanceVertex =
-          await this.graphRepository.getVertexByParentIdAndName(
-            'serviceInstance',
-            service.vertex.toString(),
-            instanceName,
-          );
-
-        if (serviceInstanceVertex) {
-          const serviceInstance =
-            await this.collectionRepository.getCollectionByVertexId(
-              'serviceInstance',
-              serviceInstanceVertex.id,
-            );
-          serviceInstanceUrl = serviceInstance?.url ?? '';
-        }
-      }
-
-      const context = {
-        title: `Application Deployed: (${outcome})`,
-        collectionId: action.service.id ? action.service.id.toString() : '',
-        serviceName: action.service.name,
-        projectName: action.service.project,
-        environmentName: action.service.environment,
-        outcome: outcome,
-        userName: action.user.full_name,
-        intention: intention.id,
-        serviceInstanceUrl,
-      };
-
-      await this.communicationQueueService.queue(
-        'intention-event-notification',
-        service.vertex.toString(),
+      await this.queueServiceNotification(
+        action.service.id.toString(),
+        action.service.name,
         [{
           ref: 'watch',
           value: 'application-deployed',
           event: outcome,
         }],
         'intention-event-notification',
-        context,
+        'intention-event-notification',
+        async (serviceVertexId) => {
+          let serviceInstanceUrl: string;
+          if (instanceName) {
+            const serviceInstanceVertex =
+              await this.graphRepository.getVertexByParentIdAndName(
+                'serviceInstance',
+                serviceVertexId,
+                instanceName,
+              );
+
+            if (serviceInstanceVertex) {
+              const serviceInstance =
+                await this.collectionRepository.getCollectionByVertexId(
+                  'serviceInstance',
+                  serviceInstanceVertex.id,
+                );
+              serviceInstanceUrl = serviceInstance?.url ?? '';
+            }
+          }
+
+          return {
+            title: `Application Deployed: (${outcome})`,
+            collectionId: action.service.id?.toString() ?? '',
+            serviceName: action.service.name,
+            projectName: action.service.project,
+            environmentName: action.service.environment,
+            outcome,
+            userName: action.user.full_name,
+            intention: intention.id,
+            serviceInstanceUrl,
+          };
+        },
       );
     }
     return true;

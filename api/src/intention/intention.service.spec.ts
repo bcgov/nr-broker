@@ -66,6 +66,7 @@ describe('IntentionService', () => {
     collectionRepository = {
       getCollectionByKeyValue: vi.fn(),
       getCollectionById: vi.fn(),
+      getCollectionByVertexId: vi.fn(),
       getCollectionConfigByName: vi.fn(),
     } as unknown as CollectionRepository;
     intentionRepository = {
@@ -404,11 +405,19 @@ describe('IntentionService', () => {
 
       it('keeps deployment notifications and avoids duplicating the deployment channel', async () => {
         const install = action('application-deployed', serviceId, 'package-installation');
+        const instanceVertexId = new ObjectId();
+        Object.assign(install.service, { instanceName: 'my-instance' });
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
           intention([install]),
         );
         vi.mocked(collectionRepository.getCollectionById).mockResolvedValue(
           { vertex: vertexId } as never,
+        );
+        vi.mocked(service['graphRepository'].getVertexByParentIdAndName).mockResolvedValue(
+          { id: instanceVertexId } as never,
+        );
+        vi.mocked(collectionRepository.getCollectionByVertexId).mockResolvedValue(
+          { url: 'https://service.example' } as never,
         );
 
         await service.close({} as never, 'token', 'failure', undefined);
@@ -418,7 +427,12 @@ describe('IntentionService', () => {
           vertexId.toString(),
           [{ ref: 'watch', value: 'application-deployed', event: 'failure' }],
           'intention-event-notification',
-          expect.any(Object),
+          expect.objectContaining({ serviceInstanceUrl: 'https://service.example' }),
+        );
+        expect(service['graphRepository'].getVertexByParentIdAndName).toHaveBeenCalledWith(
+          'serviceInstance',
+          vertexId.toString(),
+          'my-instance',
         );
       });
     });
