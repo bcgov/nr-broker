@@ -36,8 +36,12 @@ import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
 import { BrokerJwtAuthGuard } from '../auth/broker-jwt-auth.guard';
 import { BrokerCombinedAuthGuard } from '../auth/broker-combined-auth.guard';
 import { AccountService } from './account.service';
-import { Roles } from '../roles.decorator';
-import { AllowOwner } from '../allow-owner.decorator';
+import {
+  RequireAnyOf,
+  allowGlobalActions,
+  allowGraphPermission,
+  allowTeamRoleManageForTeam,
+} from '../require.decorator';
 import { UserRolesDto } from './dto/user-roles.dto';
 import { AccountPermission } from '../account-permission.decorator';
 import { CollectionSearchQuery } from './dto/collection-search-query.dto';
@@ -58,6 +62,7 @@ import { ParseObjectIdPipe } from '../util/parse-objectid.pipe';
 import { CollectionSyncService } from './collection-sync.service';
 import { normalizeCollectionName } from '../persistence/dto/collection-name.util';
 import { CollectionValues } from '../persistence/entity/collection-entity-union.type';
+import { RequireGlobalAction } from '../require.decorator';
 
 @Controller({
   path: 'collection',
@@ -125,7 +130,7 @@ export class CollectionController {
    */
   @Post('user/import')
   @UseGuards(BrokerCombinedAuthGuard)
-  @Roles('admin')
+  @RequireGlobalAction('collection:user:import')
   @AccountPermission('enableUserImport')
   @ApiBearerAuth()
   @UsePipes(
@@ -166,14 +171,36 @@ export class CollectionController {
     >;
   }
 
+  /**
+   * Queue user sync for a team by vertex id after membership changes
+   */
+  @Post('team/:id/sync-users')
+  @RequireAnyOf(
+    allowGlobalActions('collection:sync'),
+    allowTeamRoleManageForTeam(),
+    allowGraphPermission({
+      graphObjectType: 'vertex',
+      graphIdFromParamKey: 'id',
+      permission: 'sudo',
+    }),
+  )
+  @UseGuards(BrokerOidcAuthGuard)
+  async syncTeamUsers(
+    @Param('id', new ParseObjectIdPipe()) id: string,
+  ): Promise<void> {
+    await this.collectionSyncService.refreshTeamUsersByVertex(id);
+  }
+
   @Post(':collection/:id/sync')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollectionFromParamKey: 'collection',
-    graphIdFromParamKey: 'id',
-    permission: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:sync'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollectionFromParamKey: 'collection',
+      graphIdFromParamKey: 'id',
+      permission: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @UsePipes(new ValidationPipe({ transform: true }))
   async syncCollection(
@@ -205,13 +232,15 @@ export class CollectionController {
   }
 
   @Post('broker-account/:id/token')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollection: 'brokerAccount',
-    graphIdFromParamKey: 'id',
-    permission: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:broker-account:token:generate'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollection: 'brokerAccount',
+      graphIdFromParamKey: 'id',
+      permission: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   @ApiQuery({
     name: 'expiration',
@@ -236,13 +265,15 @@ export class CollectionController {
   }
 
   @Delete('broker-account/:id/token')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollection: 'brokerAccount',
-    graphIdFromParamKey: 'id',
-    permission: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:broker-account:token:revoke'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollection: 'brokerAccount',
+      graphIdFromParamKey: 'id',
+      permission: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   async revokeAccountToken(
     @Param('id', new ParseObjectIdPipe()) id: string,
@@ -256,13 +287,15 @@ export class CollectionController {
   }
 
   @Post('broker-account/:id/usage')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollection: 'brokerAccount',
-    graphIdFromParamKey: 'id',
-    permission: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:broker-account:usage:view'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollection: 'brokerAccount',
+      graphIdFromParamKey: 'id',
+      permission: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   async getTokenUsage(
     @Param('id', new ParseObjectIdPipe()) id: string,
@@ -299,13 +332,15 @@ export class CollectionController {
   }
 
   @Get('service/:id/secure')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollection: 'service',
-    graphIdFromParamKey: 'id',
-    permission: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:service:secure:view'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollection: 'service',
+      graphIdFromParamKey: 'id',
+      permission: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   async getServiceSecureInfo(@Param('id', new ParseObjectIdPipe()) id: string) {
     return this.service.getServiceSecureInfo(id);
@@ -357,14 +392,16 @@ export class CollectionController {
   }
 
   @Post(':collection/:id/tags/:tag')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollectionFromParamKey: 'collection',
-    graphIdFromParamKey: 'id',
-    permission: 'update',
-    sudoMaskKey: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:tag:edit'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollectionFromParamKey: 'collection',
+      graphIdFromParamKey: 'id',
+      permission: 'update',
+      sudoMaskKey: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   async addTagToCollection(
     @Param('collection') collection: string,
@@ -379,14 +416,16 @@ export class CollectionController {
   }
 
   @Put(':collection/:id/tags')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollectionFromParamKey: 'collection',
-    graphIdFromParamKey: 'id',
-    permission: 'update',
-    sudoMaskKey: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:tag:edit'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollectionFromParamKey: 'collection',
+      graphIdFromParamKey: 'id',
+      permission: 'update',
+      sudoMaskKey: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   async setTagsOnCollection(
     @Param('collection') collection: string,
@@ -401,14 +440,16 @@ export class CollectionController {
   }
 
   @Delete(':collection/:id/tags/:tag')
-  @Roles('admin')
-  @AllowOwner({
-    graphObjectType: 'collection',
-    graphObjectCollectionFromParamKey: 'collection',
-    graphIdFromParamKey: 'id',
-    permission: 'update',
-    sudoMaskKey: 'sudo',
-  })
+  @RequireAnyOf(
+    allowGlobalActions('collection:tag:edit'),
+    allowGraphPermission({
+      graphObjectType: 'collection',
+      graphObjectCollectionFromParamKey: 'collection',
+      graphIdFromParamKey: 'id',
+      permission: 'update',
+      sudoMaskKey: 'sudo',
+    }),
+  )
   @UseGuards(BrokerOidcAuthGuard)
   async deleteTagFromCollection(
     @Param('collection') collection: string,

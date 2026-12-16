@@ -7,9 +7,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { RequireGlobalAction } from '../require.decorator';
 
 import { BrokerOidcAuthGuard } from '../auth/broker-oidc-auth.guard';
-import { Roles } from '../roles.decorator';
 import { GithubCatalogService } from './github-catalog.service';
 
 @Controller({
@@ -26,7 +26,7 @@ export class GithubController {
   @Post('catalog/scan')
   @UseGuards(BrokerOidcAuthGuard)
   @ApiBearerAuth()
-  @Roles('admin')
+  @RequireGlobalAction('github:catalog:scan')
   @HttpCode(204)
   @ApiQuery({
     name: 'url',

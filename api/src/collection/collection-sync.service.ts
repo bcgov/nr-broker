@@ -123,6 +123,17 @@ export class CollectionSyncService {
     return this.dedupeTargets(dryRunTargets);
   }
 
+  async refreshTeamUsersByVertex(vertexId: string): Promise<void> {
+    const team = await this.collectionRepository.getCollectionByVertexId(
+      'team',
+      vertexId,
+    );
+    if (!team) {
+      throw new NotFoundException('Team not found');
+    }
+    await this.refreshByType('team', team.id.toString(), SyncType.USERS);
+  }
+
   private collectQueueNamesFromRules(
     rules: CollectionSyncQueueRuleDto[],
   ): string[] {

@@ -11,6 +11,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { GithubService } from '../github/github.service';
 import { UserUtil } from '../util/user.util';
+import { GlobalActionService } from '../policy/global-action.service';
 import { UserBaseDto } from '../persistence/dto/user.dto';
 import { plainToInstance } from 'class-transformer';
 
@@ -26,6 +27,7 @@ export class UserCollectionService {
     private readonly githubService: GithubService,
     private readonly graphService: GraphService,
     private readonly userUtil: UserUtil,
+    private readonly globalActionService: GlobalActionService,
   ) {}
 
   async lookupUserByGuid(guid: string): Promise<UserEntity> {
@@ -71,11 +73,15 @@ export class UserCollectionService {
       'user',
       vertex.toString(),
     );
-    return this.userUtil.mapUserToUserRolesDto(
+    const userRoles = this.userUtil.mapUserToUserRolesDto(
       vertex.toString(),
       (req.user as any).userinfo,
       collection?.alias,
     );
+    userRoles.globalActions = [
+      ...this.globalActionService.getAllowedActions(userRoles.roles),
+    ];
+    return userRoles;
   }
 
   async upsertUser(req: Request, userInfo: UserBaseDto) {

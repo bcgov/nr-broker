@@ -24,7 +24,6 @@
     [config]="config()"
     [edges]="upstream()"
     [hideRestricted]="hideRestricted()"
-    [hasAdmin]="hasAdmin()"
     (selected)="selected.emit($event)"
     (deleteEdges)="openDeleteEdgeDialog($event)"
     ></app-inspector-connections-direction>
@@ -34,7 +33,6 @@
     [config]="config()"
     [edges]="downstream()"
     [hideRestricted]="hideRestricted()"
-    [hasAdmin]="hasAdmin()"
     (selected)="selected.emit($event)"
     (addEdge)="addEdgeToVertex()"
     (deleteEdges)="openDeleteEdgeDialog($event)"

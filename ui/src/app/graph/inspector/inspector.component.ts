@@ -118,7 +118,6 @@ export class InspectorComponent implements OnChanges, OnInit {
   titleWidth = 0;
 
   // Permissions
-  hasAdmin = signal(false);
   hasSudo = signal(false);
   hasUpdate = signal(false);
   hasDelete = signal(false);
@@ -127,8 +126,6 @@ export class InspectorComponent implements OnChanges, OnInit {
   hideRestricted = signal(this.preferences.get('graphHideRestricted'));
 
   ngOnInit(): void {
-    this.hasAdmin.set(this.permission.hasAdmin());
-
     this.targetSubject
       .pipe(
         switchMap((target) => {

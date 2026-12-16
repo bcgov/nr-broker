@@ -15,6 +15,7 @@ import { PreferencesService } from '../../preferences.service';
 import { EdgeDto } from '../../service/persistence/dto/edge.dto';
 import { VertexDto } from '../../service/persistence/dto/vertex.dto';
 import { GraphUtilService } from '../../service/graph-util.service';
+import { PermissionService } from '../../service/permission.service';
 
 @Component({
   selector: 'app-inspector-connections-direction',
@@ -37,11 +38,11 @@ export class InspectorConnectionsDirectionComponent {
   readonly configRecord = inject<CollectionConfigNameRecord>(CONFIG_RECORD);
   readonly configArr = inject<CollectionConfigDto[]>(CONFIG_ARR);
   readonly graphUtilService = inject(GraphUtilService);
+  readonly permission = inject(PermissionService);
 
   readonly direction = input.required<'inbound' | 'outbound'>();
   readonly config = input.required<CollectionConfigDto>();
   readonly edges = input.required<GraphDirectedCombo[]>();
-  readonly hasAdmin = input.required<boolean>();
   readonly hideRestricted = input<boolean>(true);
 
   readonly selected = output<EdgeDto | VertexDto>();
