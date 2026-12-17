@@ -41,3 +41,13 @@ db.communicationTemplate.updateOne(
   } },
   { upsert: true },
 );
+
+// Replace the stored default template with the repository version.
+db.communicationTemplate.updateOne(
+  { key: 'intention-event-notification' },
+  { $set: {
+    email: fs.readFileSync('scripts/db/templates/intention-event-notification-email.ejs', 'utf8'),
+    subject: fs.readFileSync('scripts/db/templates/intention-event-notification-subject.ejs', 'utf8'),
+  } },
+  { upsert: true },
+);
