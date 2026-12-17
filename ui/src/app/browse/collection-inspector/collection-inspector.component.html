@@ -199,7 +199,7 @@
             [showHelp]="showHelp()"
             [timestamps]="cd.vertex.timestamps"
             [provenance]="cd.vertex.provenance"
-            [canRemove]="hasAdmin()"
+            [canRemove]="permission.can('graph:vertex:provenance:delete')"
             (removeRecord)="removeProvenance($event)"></app-inspector-provenance>
         </mat-card-content>
       </mat-card>
@@ -319,7 +319,6 @@
                 [collectionConfig]="config()"
                 [data]="collectionUtil.narrowCollectionType(localCollection, cd.vertex, cd.collection)"
                 [hasSudo]="hasSudo()"
-                [hasAdmin]="hasAdmin()"
                 [header]="'large'"></app-inspector-repository-sync>
             }
             @if (localCollection === 'team') {
@@ -442,7 +441,6 @@
             }
             <app-inspector-connections
               [comboData]="cd"
-              [hasAdmin]="hasAdmin()"
               [hideRestricted]="hideRestricted()"
               (selected)="navigate($event)"
               ></app-inspector-connections>

@@ -7,11 +7,11 @@
     [title]="name()"
     [backIcon]="'arrow_back'"
   >
-    @if (permission.hasAdmin()) {
+    @if (permission.can('graph:vertex:add')) {
       <button
         mat-stroked-button
         (click)="openInstanceDialog()"
-        [disabled]="!permission.hasAdmin()">Add Instances</button>
+        [disabled]="!permission.can('graph:vertex:add')">Add Instances</button>
     }
 </app-collection-header>
 

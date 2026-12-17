@@ -26,6 +26,7 @@ import {
 import {
   SyncDiagnosticDialogComponent,
 } from '../sync-diagnostic-dialog/sync-diagnostic-dialog.component';
+import { PermissionService } from '../../service/permission.service';
 
 interface ResolvedSyncQueueAction {
   queue: string;
@@ -70,7 +71,7 @@ export class InspectorRepositorySyncComponent {
   readonly data = input.required<CollectionValues>();
   readonly collectionConfig = input.required<CollectionConfigDto>();
   readonly hasSudo = input(false);
-  readonly hasAdmin = input(false);
+  readonly permission = inject(PermissionService);
   readonly header = input<'small' | 'large'>('small');
   readonly syncActions = computed(() => {
     const rules = this.collectionConfig().syncQueues ?? [];

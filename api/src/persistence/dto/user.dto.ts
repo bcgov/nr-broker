@@ -7,6 +7,7 @@ import {
 } from 'class-validator';
 import { CollectionBaseDto, VertexPointerDto } from './vertex-pointer.dto';
 import { Type } from 'class-transformer';
+import { GlobalAction } from '../../policy/dto/global-action.dto';
 
 // Shared DTO: Copy in back-end and front-end should be identical
 
@@ -68,4 +69,6 @@ export class UserDto extends UserBaseDto implements VertexPointerDto {
 
 export interface UserSelfDto extends Omit<UserDto, 'tags'> {
   roles: string[];
+  /** Global actions allowed for the user's roles. Static for a logged in user. */
+  globalActions: GlobalAction[];
 }

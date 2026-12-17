@@ -1,7 +1,7 @@
 <div class="graph-flex-container">
   <div class="graph-flex-graph">
 
-    <button mat-icon-button class="add" aria-label="Add Vertex" (click)="addVertex()" [disabled]="!permission.hasAdmin()">
+    <button mat-icon-button class="add" aria-label="Add Vertex" (click)="addVertex()" [disabled]="!permission.can('graph:vertex:add')">
       <mat-icon>add</mat-icon>
     </button>
     @if (showFilter() === 'connected') {
