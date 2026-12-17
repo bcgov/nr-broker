@@ -98,6 +98,9 @@ type FindArtifactArtifactOptions = Partial<ArtifactDto>;
 
 @Injectable()
 export class IntentionService implements OnModuleInit {
+  private static readonly DEFAULT_NOTIFICATION_TEMPLATE =
+    'intention-event-notification';
+
   private readonly logger = new Logger(IntentionService.name);
 
   constructor(
@@ -740,14 +743,6 @@ export class IntentionService implements OnModuleInit {
         );
         intention = await this.intentionRepository.getIntention(intention.id);
       }
-
-      if (action.action === 'package-installation') {
-        this.sendActionLifecycleCommunication(
-          intention,
-          action,
-          outcome,
-        );
-      }
     }
 
     // Must measure time after ending all actions
@@ -774,64 +769,48 @@ export class IntentionService implements OnModuleInit {
         }
       }
     }
-    const closed = await this.intentionRepository.closeIntention(intention);
-    if (closed) {
-      await this.sendChannelCommunications(intention, outcome);
+
+    // Notify each distinct service and channel once after service ids resolve
+    const sent = new Set<string>();
+    for (const action of intention.actions) {
+      const channel = this.lifecycleNotificationChannel(action);
+      if (!channel || !action.service.id) {
+        continue;
+      }
+      const key = `${action.service.id.toString()}:${channel}`;
+      if (sent.has(key)) {
+        continue;
+      }
+      sent.add(key);
+      await this.sendActionLifecycleCommunication(intention, action, outcome);
     }
+
+    const closed = await this.intentionRepository.closeIntention(intention);
     return closed;
   }
 
-  private async sendChannelCommunications(
-    intention: IntentionEntity,
-    outcome: 'failure' | 'success' | 'rejected' | 'unknown',
-  ): Promise<void> {
-    const sent = new Set<string>();
-    for (const action of intention.actions) {
-      if (action.action === 'package-installation' && action.service.id) {
-        sent.add(`${action.service.id.toString()}:application-deployed`);
-      }
-    }
-    for (const action of intention.actions) {
-      if (!action.channel) {
-        continue;
-      }
-      try {
-        if (!action.service.id) {
-          throw new Error(`Service '${action.service.name}' has no ID`);
-        }
-        const key = `${action.service.id.toString()}:${action.channel}`;
-        if (sent.has(key)) {
-          continue;
-        }
-        await this.queueServiceNotification(
-          action.service.id.toString(),
-          action.service.name,
-          [{
-            ref: 'watch',
-            value: action.channel,
-            event: outcome,
-          }],
-          'intention-channel-notification',
-          'intention-channel-notification',
-          async () => ({
-            channel: action.channel,
-            collectionId: action.service.id.toString(),
-            serviceName: action.service.name,
-            projectName: action.service.project,
-            environmentName: action.service.environment,
-            outcome,
-            intention: intention.id,
-            eventUrl: intention.event.url,
-            triggerId: intention.event.trigger?.id,
-          }),
-        );
-        sent.add(key);
-      } catch (error) {
-        this.logger.error(
-          `Unable to queue notification for intention ${intention.id}, channel ${action.channel}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
+  /**
+   * Returns the notification channel for an action's lifecycle communication:
+   * the action's custom channel, or 'application-deployed' for package
+   * installations.
+   */
+  private lifecycleNotificationChannel(action: ActionEmbeddable): string | undefined {
+    return (
+      action.channel ??
+      (action.action === 'package-installation' ? 'application-deployed' : undefined)
+    );
+  }
+
+  /**
+   * Returns the communication template key for a channel: the channel's
+   * configured template, or the default intention event template.
+   */
+  private async notificationTemplateForChannel(channel: string): Promise<string> {
+    const config = await this.collectionRepository.getCollectionConfigByName(
+      'service',
+    );
+    const watchConfig = config?.watches?.find((watch) => watch.channel === channel);
+    return watchConfig?.template ?? IntentionService.DEFAULT_NOTIFICATION_TEMPLATE;
   }
 
   private async queueServiceNotification(
@@ -863,24 +842,34 @@ export class IntentionService implements OnModuleInit {
     );
   }
 
-  // TODO: Currently only works for package-installation actions
+  /**
+   * Queues a lifecycle notification for an action that declares a channel.
+   * Package-installation actions default to the 'application-deployed' channel.
+   * Each distinct service and channel is notified once per intention.
+   */
   private async sendActionLifecycleCommunication(
     intention: IntentionEntity,
     action: ActionEmbeddable,
     outcome: string | undefined,
   ): Promise<boolean> {
-    if (action.service.id) {
+    const channel = this.lifecycleNotificationChannel(action);
+    if (!channel || !action.service.id) {
+      return true;
+    }
+
+    try {
       const instanceName = this.actionUtil.instanceName(action);
+      const template = await this.notificationTemplateForChannel(channel);
       await this.queueServiceNotification(
         action.service.id.toString(),
         action.service.name,
         [{
           ref: 'watch',
-          value: 'application-deployed',
+          value: channel,
           event: outcome,
         }],
         'intention-event-notification',
-        'intention-event-notification',
+        template,
         async (serviceVertexId) => {
           let serviceInstanceUrl: string;
           if (instanceName) {
@@ -903,6 +892,7 @@ export class IntentionService implements OnModuleInit {
 
           return {
             title: `Application Deployed: (${outcome})`,
+            channel,
             collectionId: action.service.id?.toString() ?? '',
             serviceName: action.service.name,
             projectName: action.service.project,
@@ -911,8 +901,14 @@ export class IntentionService implements OnModuleInit {
             userName: action.user.full_name,
             intention: intention.id,
             serviceInstanceUrl,
+            eventUrl: intention.event.url,
+            triggerId: intention.event.trigger?.id,
           };
         },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Unable to queue notification for intention ${intention.id}, channel ${channel}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
     return true;

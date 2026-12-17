@@ -33,9 +33,11 @@ and closes, but no notification is delivered. Notifications require a matching
 watch event and configured recipients; setting a channel alone does not
 subscribe anyone.
 
-Existing package-installation actions continue to notify the
-`application-deployed` channel. Explicitly requesting the same channel for the
-same service does not add another notification.
+Package-installation actions default to the `application-deployed` channel
+when no custom channel is set. A custom `channel` overrides that default.
+Notifications for the same service and channel are deduplicated: one
+notification per intention, and explicitly requesting `application-deployed`
+for the same service does not add a second notification.
 
 The actions are loosely based on Elastic Common Schema [event.action](https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-action) which is "more specific than" [event.category](https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-category). The [accepted values for event.category](https://www.elastic.co/guide/en/ecs/current/ecs-allowed-values-event-category.html) are a good starting point if you need to add a new value.
 

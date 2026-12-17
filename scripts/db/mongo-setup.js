@@ -71,6 +71,11 @@ db.communicationTemplate.insertMany([
     email: readCommunicationTemplate('intention-event-notification-email.ejs'),
     subject: readCommunicationTemplate('intention-event-notification-subject.ejs'),
   },
+  {
+    key: 'intention-deployment-notification',
+    email: readCommunicationTemplate('intention-deployment-notification-email.ejs'),
+    subject: readCommunicationTemplate('intention-deployment-notification-subject.ejs'),
+  },
 ]);
 
 db.communicationTemplate.createIndex({ key: 1 }, { unique: true });
@@ -534,6 +539,7 @@ result = db.collectionConfig.insertOne({
       channel: 'application-deployed',
       title: 'Deployment',
       description: 'Deployment notifications for this service.',
+      template: 'intention-deployment-notification',
       events: [
         {
           event: 'success',

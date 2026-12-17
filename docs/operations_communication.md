@@ -110,19 +110,28 @@ service vertex can be resolved. Any client permitted by the existing action
 authorization rules can specify a channel; there is no separate per-channel or
 account allowlist.
 
+Package-installation actions default to the `application-deployed` channel
+when no custom channel is set. A custom `channel` overrides that default.
+Notifications for the same service and channel are deduplicated: one
+notification per intention, and explicitly requesting `application-deployed`
+for the same service does not add a second notification.
+
+A watch channel can set an optional `template` key to override the email and
+subject templates used for its notifications. The `application-deployed`
+channel uses the `intention-deployment-notification` template; channels
+without a custom template use the default `intention-event-notification`
+template. Both templates are loaded by `scripts/mongo-setup.sh` when the
+database is bootstrapped.
+
 For an existing database, run
 `scripts/db/add-intention-channel-notifications.js` with `mongosh` connected to
 the Broker database from the repository root. The script adds the smoke-test
-watch option and generic intention notification template without replacing
-existing configuration. For existing templates, it also updates the original
-optional trigger and URL guards without replacing other customizations. Apply it
-and deploy the Broker API before clients send
-the new action field. Ensure the notification worker and email delivery are
-configured. A notification enqueue failure is logged and does not undo a closed
-intention; this is not a guaranteed-delivery mechanism.
-Package-installation actions continue to notify `application-deployed`;
-explicitly requesting that same channel for the same service does not add a
-duplicate notification.
+watch option and the deployment notification template to the service
+collection configuration without replacing existing configuration. Apply the
+script and deploy the Broker API before clients send the new action field.
+Ensure the notification worker and email delivery are configured. A
+notification enqueue failure is logged and does not undo a closed intention;
+this is not a guaranteed-delivery mechanism.
 
 For an end-to-end local test with Mailpit, see
 [Test intention notifications locally](./dev_local_intention_notifications.md).

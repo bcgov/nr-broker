@@ -1,7 +1,0 @@
-<p>Hi <%= user.name %>,</p>
-<p><%= channel %> for <strong><%= serviceName %></strong> in <strong><%= environmentName %></strong> completed with status <strong><%= outcome %></strong>.</p>
-<p>Project: <%= projectName %><br>
-Intention ID: <%= intention %>
-<% if (typeof triggerId !== 'undefined' && triggerId) { %><br>Trigger: <%= triggerId %><% } %>
-<% if (typeof eventUrl !== 'undefined' && eventUrl) { %><br>Job URL: <%= eventUrl %><% } %></p>
-<p>To change your notification settings, open the <a href="<%= brokerUrl %>/browse/service/<%= collectionId %>">service page in Broker</a>.</p>

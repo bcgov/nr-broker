@@ -87,7 +87,7 @@ export class WatchButtonComponent {
       return 'default';
     }
 
-    if (watchConfig?.watches?.length && effectiveWatches.every((channelWatch) => channelWatch?.events === undefined)) {
+    if (effectiveWatches.every((channelWatch) => channelWatch?.events === undefined)) {
       return 'ignore';
     }
 
@@ -248,7 +248,7 @@ export class WatchButtonComponent {
 
       return {
         channel: watchConfig.channel,
-        ...(selectedEvents.length > 0 ? { events: selectedEvents } : {}),
+        events: selectedEvents,
       } satisfies CollectionWatchIdentifierDto;
     });
 
@@ -308,11 +308,11 @@ export class WatchButtonComponent {
     const channelWatch = this.getEffectiveWatchForChannel(watchConfig, collectionWatchConfig.channel);
 
     if (!channelWatch) {
-      return [];
+      return [...allowedEvents];
     }
 
     if (channelWatch.events === undefined) {
-      return watchConfig?.watches?.length ? [] : [...allowedEvents];
+      return [];
     }
 
     return this.normalizeEventsForAllowed(channelWatch.events, allowedEvents);

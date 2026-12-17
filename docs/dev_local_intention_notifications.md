@@ -39,8 +39,12 @@ mongosh --host 127.0.0.1 --port 27017 -u mongoadmin -p \
 
 Enter the local MongoDB password when prompted. The default local credentials
 are in `infra.yml`. The script adds the `smoke-test` watch channel and the
-notification template if missing. It also repairs the original optional-field
-guards in an existing template without replacing other customizations.
+deployment notification template to the service collection configuration if
+missing. Channels may set a custom `template` key; the `application-deployed`
+channel uses the `intention-deployment-notification` template, and channels
+without a custom template use the default `intention-event-notification`
+template. Both are loaded by `scripts/mongo-setup.sh` when the database is
+bootstrapped.
 
 ## 3. Start Mailpit and the local Broker
 
@@ -173,9 +177,11 @@ If no email appears:
    recipient-resolution, template-rendering or SMTP errors. A completed queue
    job does not guarantee delivery. Without SMTP configuration, Broker uses a
    dummy communication service that logs notifications instead.
-4. Verify the setup script ran against the local `brokerDB`, then open and
-   close a new intention. Fixing a template does not resend a previous failed
-   notification.
+4. Verify the setup script ran against the local `brokerDB` and that the
+   `intention-event-notification` communication template exists in the
+   database (the default used by channels without a custom template), then
+   open and close a new intention. Fixing a template does not resend a
+   previous failed notification.
 
 If MongoDB does not start, inspect `podman logs --tail 20 broker-mongo` and
 check the VM kernel with `podman machine ssh uname -r`. Some MongoDB versions
@@ -191,11 +197,11 @@ Additional checks:
 - Two actions with the same service and channel should produce one channel
   notification; actions for different services can request notifications
   independently.
-- Requesting `application-deployed` on a package-installation action does not
-  add a duplicate notification for that service.
+- A package-installation action without a custom channel notifies the
+  `application-deployed` channel; a custom `channel` overrides that default.
 - Closing with `success` should not match the `smoke-test` failure watch.
-- From `api/`, run `npm test -- src/communication/intention-channel-template.spec.ts`
-  to test rendering with and without the optional fields.
+- From `api/`, run `npm test -- src/intention/intention.service.spec.ts`
+  to test notification queueing, channel resolution and deduplication.
 
 When finished, stop Mailpit with `podman stop broker-mailpit`. To stop the
 Broker infrastructure without removing its data volumes, run

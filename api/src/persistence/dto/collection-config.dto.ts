@@ -127,6 +127,7 @@ export class CollectionWatchConfig {
   channel!: string;
   title!: string;
   description!: string;
+  template?: string;
   events!: CollectionWatchEventConfig[];
 }
 

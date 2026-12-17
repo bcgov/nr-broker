@@ -322,32 +322,40 @@ describe('IntentionService', () => {
         vi.mocked(collectionRepository.getCollectionById).mockImplementation(async (_collection, id) =>
           ({ vertex: id === secondServiceId.toString() ? secondVertexId : vertexId }) as never,
         );
+        vi.mocked(collectionRepository.getCollectionConfigByName).mockResolvedValue(
+          {
+            watches: [{
+              channel: 'smoke-test',
+              title: 'Smoke test',
+              description: '',
+              template: 'custom-smoke-template',
+              events: [],
+            }],
+          } as never,
+        );
 
         await service.close({} as never, 'token', 'failure', undefined);
 
         expect(communicationQueueService.queue).toHaveBeenCalledTimes(3);
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
-          'intention-channel-notification',
+          'intention-event-notification',
           vertexId.toString(),
           [{ ref: 'watch', value: 'smoke-test', event: 'failure' }],
-          'intention-channel-notification',
+          'custom-smoke-template',
           expect.objectContaining({ intention: 'intention-id', triggerId: 'run-1' }),
         );
-        expect(intentionRepository.closeIntention).toHaveBeenCalledBefore(
-          vi.mocked(communicationQueueService.queue),
-        );
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
-          'intention-channel-notification',
+          'intention-event-notification',
           vertexId.toString(),
           [{ ref: 'watch', value: 'other-channel', event: 'failure' }],
-          'intention-channel-notification',
+          'intention-event-notification',
           expect.objectContaining({ intention: 'intention-id' }),
         );
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
-          'intention-channel-notification',
+          'intention-event-notification',
           secondVertexId.toString(),
           [{ ref: 'watch', value: 'smoke-test', event: 'failure' }],
-          'intention-channel-notification',
+          'custom-smoke-template',
           expect.objectContaining({ collectionId: secondServiceId.toString() }),
         );
       });
@@ -395,17 +403,16 @@ describe('IntentionService', () => {
         await service.close({} as never, 'token', 'unknown', undefined);
         expect(communicationQueueService.queue).toHaveBeenCalledTimes(1);
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
-          'intention-channel-notification',
+          'intention-event-notification',
           vertexId.toString(),
           [{ ref: 'watch', value: 'smoke-test', event: 'unknown' }],
-          'intention-channel-notification',
+          'intention-event-notification',
           expect.objectContaining({ outcome: 'unknown' }),
         );
       });
 
-      it('keeps deployment notifications and avoids duplicating the deployment channel', async () => {
+      it('uses the custom channel for a package installation when one is defined', async () => {
         const install = action('application-deployed', serviceId, 'package-installation');
-        const instanceVertexId = new ObjectId();
         Object.assign(install.service, { instanceName: 'my-instance' });
         vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
           intention([install]),
@@ -413,26 +420,59 @@ describe('IntentionService', () => {
         vi.mocked(collectionRepository.getCollectionById).mockResolvedValue(
           { vertex: vertexId } as never,
         );
+        vi.mocked(collectionRepository.getCollectionConfigByName).mockResolvedValue(
+          {
+            watches: [{
+              channel: 'application-deployed',
+              title: 'Deployment',
+              description: '',
+              template: 'intention-deployment-notification',
+              events: [],
+            }],
+          } as never,
+        );
         vi.mocked(service['graphRepository'].getVertexByParentIdAndName).mockResolvedValue(
-          { id: instanceVertexId } as never,
+          { id: new ObjectId() } as never,
         );
         vi.mocked(collectionRepository.getCollectionByVertexId).mockResolvedValue(
           { url: 'https://service.example' } as never,
         );
 
         await service.close({} as never, 'token', 'failure', undefined);
-        await vi.waitFor(() => expect(communicationQueueService.queue).toHaveBeenCalledTimes(1));
+        expect(communicationQueueService.queue).toHaveBeenCalledTimes(1);
         expect(communicationQueueService.queue).toHaveBeenCalledWith(
           'intention-event-notification',
           vertexId.toString(),
           [{ ref: 'watch', value: 'application-deployed', event: 'failure' }],
-          'intention-event-notification',
-          expect.objectContaining({ serviceInstanceUrl: 'https://service.example' }),
+          'intention-deployment-notification',
+          expect.objectContaining({
+            channel: 'application-deployed',
+            serviceInstanceUrl: 'https://service.example',
+          }),
         );
         expect(service['graphRepository'].getVertexByParentIdAndName).toHaveBeenCalledWith(
           'serviceInstance',
           vertexId.toString(),
           'my-instance',
+        );
+      });
+
+      it('defaults package installations without a channel to the deployment channel', async () => {
+        vi.mocked(intentionRepository.getIntentionByToken).mockResolvedValue(
+          intention([action(undefined, serviceId, 'package-installation')]),
+        );
+        vi.mocked(collectionRepository.getCollectionById).mockResolvedValue(
+          { vertex: vertexId } as never,
+        );
+
+        await service.close({} as never, 'token', 'success', undefined);
+        expect(communicationQueueService.queue).toHaveBeenCalledTimes(1);
+        expect(communicationQueueService.queue).toHaveBeenCalledWith(
+          'intention-event-notification',
+          vertexId.toString(),
+          [{ ref: 'watch', value: 'application-deployed', event: 'success' }],
+          'intention-event-notification',
+          expect.objectContaining({ channel: 'application-deployed' }),
         );
       });
     });
