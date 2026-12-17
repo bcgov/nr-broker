@@ -123,14 +123,7 @@ without a custom template use the default `intention-event-notification`
 template. Both templates are loaded by `scripts/mongo-setup.sh` when the
 database is bootstrapped.
 
-For an existing database, run
-`scripts/db/add-intention-channel-notifications.js` with `mongosh` connected to
-the Broker database from the repository root. The script adds the smoke-test
-watch option and the deployment notification template to the service
-collection configuration without replacing existing configuration. Apply the
-script and deploy the Broker API before clients send the new action field.
-Ensure the notification worker and email delivery are configured. A
-notification enqueue failure is logged and does not undo a closed intention;
+A notification enqueue failure is logged and does not undo a closed intention;
 this is not a guaranteed-delivery mechanism.
 
 For an end-to-end local test with Mailpit, see
