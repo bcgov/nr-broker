@@ -28,7 +28,7 @@ db.collectionConfig.updateOne(
 );
 
 db.collectionConfig.updateOne(
-  { collection: 'service', 'watches.channel': 'application-deployed', template: { $exists: false } },
+  { collection: 'service', watches: { $elemMatch: { channel: 'application-deployed', template: { $exists: false } } } },
   { $set: { 'watches.$.template': 'intention-deployment-notification' } },
 );
 

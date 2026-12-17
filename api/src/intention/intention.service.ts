@@ -871,7 +871,7 @@ export class IntentionService implements OnModuleInit {
         'intention-event-notification',
         template,
         async (serviceVertexId) => {
-          let serviceInstanceUrl: string;
+          let serviceInstanceUrl = ''; // Initialize service instance URL to an empty string
           if (instanceName) {
             const serviceInstanceVertex =
               await this.graphRepository.getVertexByParentIdAndName(
@@ -891,14 +891,13 @@ export class IntentionService implements OnModuleInit {
           }
 
           return {
-            title: `Application Deployed: (${outcome})`,
             channel,
             collectionId: action.service.id?.toString() ?? '',
             serviceName: action.service.name,
             projectName: action.service.project,
             environmentName: action.service.environment,
             outcome,
-            userName: action.user.full_name,
+            userName: action.user.full_name ?? '<unknown>',
             intention: intention.id,
             serviceInstanceUrl,
             eventUrl: intention.event.url,
