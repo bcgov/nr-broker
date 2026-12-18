@@ -460,7 +460,7 @@ export class GraphService {
       });
 
       return resp;
-    } catch (error) {
+    } catch (e) {
       this.auditService.recordGraphAction(
         req,
         'graph-vertex-edit',
@@ -472,7 +472,8 @@ export class GraphService {
       throw new BadRequestException({
         statusCode: 400,
         message: 'Bad request',
-        error: '',
+        error:
+          e instanceof Error || e instanceof ValidationError ? e.message : '',
       });
     }
   }
