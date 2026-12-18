@@ -96,6 +96,39 @@ db.collectionWatchConfig.insertOne({
 
 When a communication event is queued for a `service` vertex, users with the `lead-developer` or `tester` roles on connected teams will receive notifications — unless they have configured explicit watch preferences that override the defaults.
 
+### Action notification channels
+
+An action may specify a service watch channel to notify its service's watchers
+when the intention closes. The notification event is the overall intention
+outcome. The `smoke-test` channel supports the `failure` event; users can opt in
+on the relevant service or an administrator can configure default roles.
+Existing explicit watches override defaults for the entire service, so users
+with saved settings must update them to receive the new channel. Broker does
+not validate the channel or require the service to exist when opening an
+intention; notifications are delivered only when a matching watch and
+service vertex can be resolved. Any client permitted by the existing action
+authorization rules can specify a channel; there is no separate per-channel or
+account allowlist.
+
+Package-installation actions default to the `application-deployed` channel
+when no custom channel is set. A custom `channel` overrides that default.
+Notifications for the same service and channel are deduplicated: one
+notification per intention, and explicitly requesting `application-deployed`
+for the same service does not add a second notification.
+
+A watch channel can set an optional `template` key to override the email and
+subject templates used for its notifications. The `application-deployed`
+channel uses the `intention-deployment-notification` template; channels
+without a custom template use the default `intention-event-notification`
+template. Both templates are loaded by `scripts/mongo-setup.sh` when the
+database is bootstrapped.
+
+A notification enqueue failure is logged and does not undo a closed intention;
+this is not a guaranteed-delivery mechanism.
+
+For an end-to-end local test with Mailpit, see
+[Test intention notifications locally](./dev_local_intention_notifications.md).
+
 ## Email Setup
 
 If the `NOTIFICATION_EMAIL_*` environment variables are set, the communication email service will attempt to send updates using SMTP.

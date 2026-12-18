@@ -14,6 +14,31 @@
 | process-end | Indicates the ending of a process (shutting down of a service) |
 | process-start | Indicates the starting of a process (starting up of a service) |
 
+## Action notification channels
+
+An action can optionally set `channel` to a configured service watch channel.
+When the intention closes, Broker notifies watchers of that service and channel
+using the **intention** outcome, even if the action ended earlier. Multiple
+actions for the same service and channel produce one notification per
+intention. A single intention can request different channels for different
+actions or services.
+
+The channel is caller-supplied and uses the existing action authorization
+rules; no separate account or channel authorization is enforced. Account
+settings may allow actions for services outside their configured bindings. The
+channel does not need to be present in the service collection's watch
+configuration to open an intention. If no matching watch, service, or service
+vertex can be resolved for notification delivery, the intention still opens
+and closes, but no notification is delivered. Notifications require a matching
+watch event and configured recipients; setting a channel alone does not
+subscribe anyone.
+
+Package-installation actions default to the `application-deployed` channel
+when no custom channel is set. A custom `channel` overrides that default.
+Notifications for the same service and channel are deduplicated: one
+notification per intention, and explicitly requesting `application-deployed`
+for the same service does not add a second notification.
+
 The actions are loosely based on Elastic Common Schema [event.action](https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-action) which is "more specific than" [event.category](https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-category). The [accepted values for event.category](https://www.elastic.co/guide/en/ecs/current/ecs-allowed-values-event-category.html) are a good starting point if you need to add a new value.
 
 The first pass at defining actions directly used the event category and type fields. This proved difficult as the audit logs themselves are events (that should be categorized). The Elastic Common Schema definition for those fields, while logical, had to be twisted to define many actions, obscured what the action was and setting two or more fields was error prone. So, the action became a single separate field, but, we still want it to be similar to the event.action field.

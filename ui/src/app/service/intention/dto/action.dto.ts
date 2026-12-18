@@ -3,6 +3,7 @@ import {
   IsArray,
   IsDefined,
   IsIn,
+  IsNotEmpty,
   IsOptional,
   IsString,
   ValidateNested,
@@ -42,6 +43,11 @@ export class ActionDto {
   @IsString()
   @IsDefined()
   id!: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  channel?: string;
 
   @ValidateNested()
   @IsOptional()

@@ -50,6 +50,7 @@ export abstract class ActionEmbeddable {
     trace: TransactionEmbeddable,
   ) {
     this.id = action.id;
+    this.channel = action.channel;
     this.provision = action.provision;
     this.user = actionUser;
     this.trace = trace;
@@ -65,6 +66,9 @@ export abstract class ActionEmbeddable {
 
   @Property()
   id: string;
+
+  @Property({ nullable: true })
+  channel?: string;
 
   @Embedded({ entity: () => ArtifactEmbeddable, array: true, nullable: true })
   artifacts?: ArtifactEmbeddable[];

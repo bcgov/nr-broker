@@ -179,6 +179,9 @@ export class CollectionWatchConfigEmbeddable {
   @Property()
   description!: string;
 
+  @Property({ nullable: true })
+  template?: string;
+
   @Embedded({
     entity: () => CollectionWatchEventConfigEmbeddable,
     array: true,

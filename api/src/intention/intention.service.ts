@@ -98,6 +98,9 @@ type FindArtifactArtifactOptions = Partial<ArtifactDto>;
 
 @Injectable()
 export class IntentionService implements OnModuleInit {
+  private static readonly DEFAULT_NOTIFICATION_TEMPLATE =
+    'intention-event-notification';
+
   private readonly logger = new Logger(IntentionService.name);
 
   constructor(
@@ -740,14 +743,6 @@ export class IntentionService implements OnModuleInit {
         );
         intention = await this.intentionRepository.getIntention(intention.id);
       }
-
-      if (action.action === 'package-installation') {
-        this.sendActionLifecycleCommunication(
-          intention,
-          action,
-          outcome,
-        );
-      }
     }
 
     // Must measure time after ending all actions
@@ -774,63 +769,145 @@ export class IntentionService implements OnModuleInit {
         }
       }
     }
-    return this.intentionRepository.closeIntention(intention);
+
+    // Notify each distinct service and channel once after service ids resolve
+    const sent = new Set<string>();
+    for (const action of intention.actions) {
+      const channel = this.lifecycleNotificationChannel(action);
+      if (!channel || !action.service.id) {
+        continue;
+      }
+      const key = `${action.service.id.toString()}:${channel}`;
+      if (sent.has(key)) {
+        continue;
+      }
+      sent.add(key);
+      await this.sendActionLifecycleCommunication(intention, action, outcome);
+    }
+
+    const closed = await this.intentionRepository.closeIntention(intention);
+    return closed;
   }
 
-  // TODO: Currently only works for package-installation actions
+  /**
+   * Returns the notification channel for an action's lifecycle communication:
+   * the action's custom channel, or 'application-deployed' for package
+   * installations.
+   */
+  private lifecycleNotificationChannel(action: ActionEmbeddable): string | undefined {
+    return (
+      action.channel ??
+      (action.action === 'package-installation' ? 'application-deployed' : undefined)
+    );
+  }
+
+  /**
+   * Returns the communication template key for a channel: the channel's
+   * configured template, or the default intention event template.
+   */
+  private async notificationTemplateForChannel(channel: string): Promise<string> {
+    const config = await this.collectionRepository.getCollectionConfigByName(
+      'service',
+    );
+    const watchConfig = config?.watches?.find((watch) => watch.channel === channel);
+    return watchConfig?.template ?? IntentionService.DEFAULT_NOTIFICATION_TEMPLATE;
+  }
+
+  private async queueServiceNotification(
+    serviceId: string,
+    serviceName: string,
+    toUsers: Parameters<CommunicationQueueService['queue']>[2],
+    type: string,
+    template: string,
+    getContext: (
+      serviceVertexId: string,
+    ) => Promise<Parameters<CommunicationQueueService['queue']>[4]>,
+  ): Promise<void> {
+    const service = await this.collectionRepository.getCollectionById(
+      'service',
+      serviceId,
+    );
+    if (!service?.vertex) {
+      throw new Error(`Service '${serviceName}' has no vertex`);
+    }
+
+    const serviceVertexId = service.vertex.toString();
+    const context = await getContext(serviceVertexId);
+    await this.communicationQueueService.queue(
+      type,
+      serviceVertexId,
+      toUsers,
+      template,
+      context,
+    );
+  }
+
+  /**
+   * Queues a lifecycle notification for an action that declares a channel.
+   * Package-installation actions default to the 'application-deployed' channel.
+   * Each distinct service and channel is notified once per intention.
+   */
   private async sendActionLifecycleCommunication(
     intention: IntentionEntity,
     action: ActionEmbeddable,
     outcome: string | undefined,
   ): Promise<boolean> {
-    if (action.service.id) {
-      const service = await this.collectionRepository.getCollectionById(
-        'service',
-        action.service.id.toString(),
-      );
+    const channel = this.lifecycleNotificationChannel(action);
+    if (!channel || !action.service.id) {
+      return true;
+    }
 
-      let serviceInstanceUrl: string;
+    try {
       const instanceName = this.actionUtil.instanceName(action);
-      if (service?.vertex && instanceName) {
-        const serviceInstanceVertex =
-          await this.graphRepository.getVertexByParentIdAndName(
-            'serviceInstance',
-            service.vertex.toString(),
-            instanceName,
-          );
-
-        if (serviceInstanceVertex) {
-          const serviceInstance =
-            await this.collectionRepository.getCollectionByVertexId(
-              'serviceInstance',
-              serviceInstanceVertex.id,
-            );
-          serviceInstanceUrl = serviceInstance?.url ?? '';
-        }
-      }
-
-      const context = {
-        title: `Application Deployed: (${outcome})`,
-        collectionId: action.service.id ? action.service.id.toString() : '',
-        serviceName: action.service.name,
-        projectName: action.service.project,
-        environmentName: action.service.environment,
-        outcome: outcome,
-        userName: action.user.full_name,
-        intention: intention.id,
-        serviceInstanceUrl,
-      };
-
-      await this.communicationQueueService.queue(
-        'intention-event-notification',
-        service.vertex.toString(),
+      const template = await this.notificationTemplateForChannel(channel);
+      await this.queueServiceNotification(
+        action.service.id.toString(),
+        action.service.name,
         [{
           ref: 'watch',
-          value: 'application-deployed',
+          value: channel,
           event: outcome,
         }],
         'intention-event-notification',
-        context,
+        template,
+        async (serviceVertexId) => {
+          let serviceInstanceUrl = ''; // Initialize service instance URL to an empty string
+          if (instanceName) {
+            const serviceInstanceVertex =
+              await this.graphRepository.getVertexByParentIdAndName(
+                'serviceInstance',
+                serviceVertexId,
+                instanceName,
+              );
+
+            if (serviceInstanceVertex) {
+              const serviceInstance =
+                await this.collectionRepository.getCollectionByVertexId(
+                  'serviceInstance',
+                  serviceInstanceVertex.id,
+                );
+              serviceInstanceUrl = serviceInstance?.url ?? '';
+            }
+          }
+
+          return {
+            channel,
+            collectionId: action.service.id?.toString() ?? '',
+            serviceName: action.service.name,
+            projectName: action.service.project,
+            environmentName: action.service.environment,
+            outcome,
+            userName: action.user.full_name ?? '<unknown>',
+            intention: intention.id,
+            serviceInstanceUrl,
+            eventUrl: intention.event.url,
+            triggerId: intention.event.trigger?.id,
+          };
+        },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Unable to queue notification for intention ${intention.id}, channel ${channel}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
     return true;

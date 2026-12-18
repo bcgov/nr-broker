@@ -97,7 +97,7 @@
 
   <div class="alert-box">
     <p style="margin: 0;">
-      Deployment for <strong><%= serviceName %></strong> in <strong><%= environmentName %></strong>
+      <%= channel %> for <strong><%= serviceName %></strong> in <strong><%= environmentName %></strong>
       completed with status: <strong><%= outcome %></strong>.
     </p>
   </div>
@@ -115,14 +115,26 @@
     <div class="info-label">Status</div>
     <div class="info-value"><%= outcome %></div>
 
+    <% if (userName) { %>
     <div class="info-label">Deployed by</div>
     <div class="info-value"><%= userName %></div>
+    <% } %>
 
     <div class="info-label">Intention ID</div>
     <div class="info-value"><code><%= intention %></code></div>
+
+    <% if (typeof triggerId !== 'undefined' && triggerId) { %>
+    <div class="info-label">Trigger</div>
+    <div class="info-value"><%= triggerId %></div>
+    <% } %>
+
+    <% if (typeof eventUrl !== 'undefined' && eventUrl) { %>
+    <div class="info-label">Job URL</div>
+    <div class="info-value"><a href="<%= eventUrl %>"><%= eventUrl %></a></div>
+    <% } %>
   </div>
 
-  <% if (serviceInstanceUrl) { %>
+  <% if (typeof serviceInstanceUrl !== 'undefined' && serviceInstanceUrl) { %>
   <div class="cta-section">
     <a href="<%= serviceInstanceUrl %>" class="cta-button">
       Open service  (<%= environmentName %>)
@@ -133,14 +145,14 @@
 
   <div class="footer">
     <p>
-      You received this notification because you are watching deployment events for this service.
+      You received this notification because you are watching <strong><%= channel %></strong> events for this service.
       To change these notifications, open the
       <a href="<%= brokerUrl %>/browse/service/<%= collectionId %>">service page in Broker</a>
       and update your watch settings.
     </p>
-    <% if (!serviceInstanceUrl) { %>
+    <% if (typeof serviceInstanceUrl === 'undefined' || !serviceInstanceUrl) { %>
     <p>
-      This service instance does not have a URL configured. Add a URL to the service instance record to enable direct open links in deployment notifications.
+      This service instance does not have a URL configured. Add a URL to the service instance record to enable direct open links in notifications.
     </p>
     <% } %>
     <p>If you have questions or need help, contact your team lead or the NR Broker support team.</p>
