@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
   MessageEvent,
   NotFoundException,
   Param,
@@ -117,8 +118,17 @@ export class CollectionController {
       res.redirect(`/browse/user/${user.id}`);
     } catch (e) {
       const message = 'Problem linking GitHub account';
-      const errorDetail =
+      let errorDetail =
         e instanceof Error ? encodeURIComponent(e.message) : '';
+      if (e instanceof HttpException) {
+        const response = e.getResponse();
+        if (typeof response === 'object' && response !== null) {
+          const error = (response as any).error;
+          if (error) {
+            errorDetail += `: ${error}`;
+          }
+        }
+      }
       res.redirect(
         `/error?code=400&message=${encodeURIComponent(message)}${errorDetail ? `&error=${errorDetail}` : ''}`,
       );
