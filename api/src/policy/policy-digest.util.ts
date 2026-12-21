@@ -115,7 +115,7 @@ function sortKeys(value: unknown): unknown {
   if (value === null || typeof value !== 'object') {
     return value;
   }
-  const sorted: Record<string, unknown> = {};
+  const sorted: Record<string, unknown> = Object.create(null);
   for (const key of Object.keys(value as Record<string, unknown>).sort()) {
     sorted[key] = sortKeys((value as Record<string, unknown>)[key]);
   }
