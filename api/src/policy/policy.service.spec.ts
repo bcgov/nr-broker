@@ -157,27 +157,39 @@ describe('PolicyService', () => {
     );
   });
 
-  it('records only the input digest when the evaluation is secure', async () => {
-    const { service, recordPolicyDecision } = await loadService({
-      OPA_WASM_FILE: BUNDLE_TAR_GZ,
-    });
+  it('streams a decision with the precomputed input digest when the evaluation is secure', async () => {
+    // Wire a real AuditService over a mocked stream, so the assertion covers
+    // the emitted audit document rather than only the mocked audit call.
+    vi.resetModules();
+    process.env.OPA_WASM_FILE = BUNDLE_TAR_GZ;
+    const { PolicyService } = await import('./policy.service');
+    const { AuditService } = await import('../audit/audit.service');
+    const { matchesPolicyInputDigest } = await import('./policy-digest.util');
+    const putRecord = vi.fn();
+    const auditService = new AuditService(
+      { putRecord } as unknown as ConstructorParameters<typeof AuditService>[0],
+      {} as unknown as ConstructorParameters<typeof AuditService>[1],
+    );
+    const service = new PolicyService(auditService);
     await service.onModuleInit();
-    service.evaluate(
+    expect(service.isLoaded()).toBe(true);
+
+    const input = { update: { type: 'manual' } };
+    const result = service.evaluate(
       'broker/graph/provenance/allow',
-      { update: { type: 'manual' } },
+      input,
       undefined,
       { secure: true },
     );
-    expect(recordPolicyDecision).toHaveBeenCalledWith(
-      'broker/graph/provenance/allow',
-      'success',
-      expect.anything(),
-      undefined,
-      expect.objectContaining({
-        input: undefined,
-        inputDigest: expect.stringMatching(/^hmac-sha256:[0-9a-f]+$/),
-        inputDigestAlgorithm: 'hmac-sha256',
-      }),
+    expect(result).toEqual([{ result: true }]);
+
+    expect(putRecord).toHaveBeenCalledTimes(1);
+    const document = JSON.parse(JSON.stringify(putRecord.mock.calls[0][0]));
+    expect(document.policy).not.toHaveProperty('input');
+    expect(document.policy.inputDigest).toMatch(/^hmac-sha256:[0-9a-f]+$/);
+    expect(document.policy.inputDigestAlgorithm).toBe('hmac-sha256');
+    expect(matchesPolicyInputDigest(input, document.policy.inputDigest)).toBe(
+      true,
     );
   });
 

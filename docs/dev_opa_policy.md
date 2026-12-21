@@ -202,24 +202,25 @@ provenance decision this way.
 
 ### Verifying an input against a digest
 
-The evaluation input is never recorded, only a salted digest of it, so the audit
-log does not reveal what was asked. An administrator holding a candidate input
-can confirm it produced the recorded digest:
+The evaluation input is recorded when it is small enough to record. When it is
+not recorded, the decision carries its salted digest instead, so the audit log
+does not reveal what was asked. An administrator holding a candidate input can
+compute its digest and compare it against the recorded digest:
 
 ```
-POST /v1/policy/decision/input
+POST /v1/policy/audit-hash
 ```
 
-The request carries the candidate `input` and the recorded `digest`, in the form
-`hmac-sha256:<hex>`. The response reports whether they match. The route is
-restricted to the `policy:audit-hash:view` global action.
+The request carries the candidate `input`. The response returns the computed
+digest, in the form `hmac-sha256:<hex>`, for the administrator to compare against
+the recorded `policy.inputDigest` in the audit log. The route is restricted to
+the `policy:audit-hash:view` global action.
 
 The digest is an HMAC-SHA256 of the input rendered as canonical JSON (object keys
 sorted), keyed with `OPA_AUDIT_INPUT_SALT`. The salt is held only by the broker
 process, so a digest cannot be recomputed from the audit log alone. Generate one
 per deployment with `openssl rand -hex 32`. When the salt is not set the digest
-is computed with an empty salt and is not safe to compare across deployments; the
-verification endpoint reports this rather than returning a misleading result.
+is computed with an empty salt and is not safe to compare across deployments.
 
 See [Environment variables](/dev_env_vars.md#open-policy-agent-policy-loading)
 for the full list of policy audit variables.

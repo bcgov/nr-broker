@@ -805,6 +805,12 @@ export class AuditService {
     const inputRecorded =
       details.input !== undefined &&
       JSON.stringify(details.input)?.length <= OPA_AUDIT_INPUT_MAX_LENGTH;
+    const hasInput = details.input !== undefined;
+    const inputDigest =
+      details.inputDigest ?? (hasInput ? digestPolicyInput(details.input) : undefined);
+    const inputDigestAlgorithm =
+      details.inputDigestAlgorithm ??
+      (inputDigest !== undefined ? POLICY_DIGEST_ALGORITHM : undefined);
     return {
       entrypoint,
       ...(details.reason ? { reason: details.reason } : {}),
@@ -815,11 +821,9 @@ export class AuditService {
         ? { resultDigest: digestOf(JSON.stringify(result)) }
         : {}),
       ...(inputRecorded ? { input: details.input } : {}),
-      ...(details.input !== undefined
-        ? { inputDigest: digestPolicyInput(details.input) }
-        : {}),
-      ...(details.input !== undefined
-        ? { inputDigestAlgorithm: POLICY_DIGEST_ALGORITHM }
+      ...(inputDigest !== undefined ? { inputDigest } : {}),
+      ...(inputDigestAlgorithm !== undefined
+        ? { inputDigestAlgorithm }
         : {}),
     };
   }

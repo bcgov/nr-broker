@@ -57,10 +57,14 @@ A decision records the tracing fields of the work that triggered it, so all
 decisions for a piece of work share a `transaction.id` or `trace.id`, like the
 other audit events.
 
-The evaluation input is recorded when it is small enough to record. To confirm
-what a decision was made about, an administrator holding a candidate input can
-check it against the recorded digest with `POST /v1/policy/decision/input`,
-restricted to the `policy:audit-hash:view` global action. See
+The evaluation input is recorded when it is small enough to record. When it is
+not recorded, the decision carries its salted digest instead. To confirm what a
+decision was made about, an administrator holding a candidate input can compute
+its digest with `POST /v1/policy/audit-hash` and compare it against the recorded
+`policy.inputDigest`. The request carries the candidate `input`; the response
+returns the computed digest, in the form `algorithm:hex`, for the administrator
+to compare. The route is restricted to the `policy:audit-hash:view` global
+action. See
 [Open Policy Agent policy module](/dev_opa_policy.md#verifying-an-input-against-a-digest).
 
 #### Actions

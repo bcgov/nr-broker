@@ -77,10 +77,11 @@ export class PolicyDecisionDto {
   resultDigest?: string;
 
   /**
-   * The evaluation input, when it was small enough to record. A longer input
-   * is replaced by its salted digest, which an administrator can verify
-   * against a candidate input with `POST /v1/policy/decision/input`. The
-   * digest is always recorded alongside the input, when there is one.
+   * The evaluation input, when it was small enough to record. When the input
+   * was not recorded, an administrator can compute the digest of a candidate
+   * input with `POST /v1/policy/audit-hash` and compare it against the
+   * recorded digest. The digest is always recorded alongside the input, when
+   * there is one.
    */
   @ApiPropertyOptional({
     description: 'The evaluation input, when small enough to record',
@@ -122,6 +123,14 @@ export interface PolicyDecisionAuditDetails {
   input?: unknown;
   /** When true, the input is never recorded, even when it would fit. */
   secure?: boolean;
+  /**
+   * A precomputed digest of the input. Recorded in place of the input, so a
+   * secure decision still carries a verifiable fingerprint of what was asked.
+   * When supplied, it is copied to the emitted policy object as is.
+   */
+  inputDigest?: string;
+  /** The algorithm the precomputed `inputDigest` was produced with. */
+  inputDigestAlgorithm?: string;
   /** The intention or action the decision belongs to, for tracing. */
   trace?: {
     /** The intention transaction identifier, when the decision belongs to one. */
