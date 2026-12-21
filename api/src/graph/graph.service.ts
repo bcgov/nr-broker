@@ -146,7 +146,10 @@ export class GraphService {
     provenance = ProvenanceOrigin.manual(),
   ): Promise<EdgeDto> {
     const curEdge = await this.graphRepository.getEdge(id);
-    if (curEdge && !this.isUpdateFromOriginAllowed(curEdge.provenance, provenance)) {
+    if (
+      curEdge &&
+      !this.isUpdateFromOriginAllowed(curEdge.provenance, provenance, req)
+    ) {
       this.auditService.recordGraphAction(
         req,
         'graph-edge-edit',
@@ -368,7 +371,10 @@ export class GraphService {
     provenance = ProvenanceOrigin.manual(),
   ): Promise<VertexEntity> {
     const curVertex = await this.graphRepository.getVertex(id);
-    if (curVertex && !this.isUpdateFromOriginAllowed(curVertex.provenance, provenance)) {
+    if (
+      curVertex &&
+      !this.isUpdateFromOriginAllowed(curVertex.provenance, provenance, req)
+    ) {
       this.auditService.recordGraphAction(
         req,
         'graph-vertex-edit',
@@ -519,14 +525,21 @@ export class GraphService {
   public isUpdateFromOriginAllowed(
     currentProvenance: ProvenanceEmbeddable[] | undefined,
     provenance: ProvenanceOrigin,
+    req?: Request,
   ): boolean {
-    return this.policyService.evaluate(
-      'broker/graph/provenance/allow',
-      {
-        records: (currentProvenance ?? []).map((provenance) => provenance.policyRecord),
-        update: provenance.policyRecord,
-      },
-    ) ?? false;
+    return (
+      this.policyService.evaluate(
+        'broker/graph/provenance/allow',
+        {
+          records: (currentProvenance ?? []).map(
+            (provenance) => provenance.policyRecord,
+          ),
+          update: provenance.policyRecord,
+        },
+        undefined,
+        { request: req },
+      ) ?? false
+    );
   }
 
   private provenanceDeniedException(provenance: ProvenanceOrigin) {
@@ -687,7 +700,15 @@ export class GraphService {
         ? this.editVertex(req, target, vertexInsert, true, true, provenance)
         : this.addVertex(req, vertexInsert, true, provenance);
     }
-    if (await this.isVertexUnchanged(config, curVertex, vertexInsert, provenance)) {
+    if (
+      await this.isVertexUnchanged(
+        config,
+        curVertex,
+        vertexInsert,
+        provenance,
+        req,
+      )
+    ) {
       return curVertex;
     }
     return this.editVertex(
@@ -764,8 +785,15 @@ export class GraphService {
     curVertex: VertexEntity,
     vertexInsert: VertexInsertDto,
     provenance: ProvenanceOrigin,
+    req?: Request,
   ): Promise<boolean> {
-    if (!this.isUpdateFromOriginAllowed(curVertex.provenance, provenance)) {
+    if (
+      !this.isUpdateFromOriginAllowed(
+        curVertex.provenance,
+        provenance,
+        req,
+      )
+    ) {
       return false;
     }
     const recordKey = (r: ProvenanceEmbeddable) => [

@@ -154,7 +154,72 @@ it is first evaluated.
 
 Every evaluation is recorded in the audit activity log as a `policy-decision`
 event by `AuditService.recordPolicyDecision`
-(`api/src/audit/audit.service.ts`). The decision log captures the entrypoint,
-the outcome (`success`, `failure`, or `skipped`), the result it returned, and,
-on failure, the error. The decision is also written to the rotating audit log
-and sent to Kinesis, like the other audit events.
+(`api/src/audit/audit.service.ts`). The decision is also written to the rotating
+audit log and sent to Kinesis, like the other audit events.
+
+The decision details live in a root level `policy` object rather than under
+`labels`, so they are queryable as first class audit fields:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `policy.entrypoint` | keyword | The entrypoint that was evaluated. |
+| `policy.reason` | keyword | Why the decision did not produce a usable result: `no_policy_loaded`, `no_result`, `evaluation_error`, or `evaluation_exception`. |
+| `policy.revision` | keyword | Identifier of the policy that decided: the sha256 of the loaded bytes, or `none` when no policy was loaded. |
+| `policy.source` | keyword | Where the policy was loaded from. |
+| `policy.result` | — | The result the policy returned, when it was small enough to record. |
+| `policy.resultDigest` | keyword | Digest of the result, when the result was too large to record. |
+| `policy.input` | — | The evaluation input, when it was small enough to record. |
+| `policy.inputDigest` | keyword | Salted digest of the input. Always recorded when the decision has an input. |
+| `policy.inputDigestAlgorithm` | keyword | The algorithm the input digest was produced with. |
+
+The decision also carries `event.id` (the unique identifier of the decision) and
+`event.duration` (the evaluation time, in milliseconds, matching the ECS
+convention used by the HTTP access log), plus the standard `event.outcome`.
+
+A caller can pass `secure: true` to `evaluate` to force digest-only recording,
+so the input is never written to the audit log even when it would fit.
+
+### Tracing a decision
+
+A decision records the tracing fields of the work that triggered it, so every
+decision for a piece of work can be found together. Pass the context to
+`evaluate` as its fourth argument:
+
+```typescript
+this.policyService.evaluate(
+  'broker/graph/provenance/allow',
+  { records, update },
+  undefined,
+  { request: req, trace: { transactionId, traceId } },
+);
+```
+
+`transactionId` and `traceId` are recorded as `transaction.id` and `trace.id`,
+the same fields the intention and action audits use. `request` is recorded as
+the audit source fields and `jwt` as the audit auth fields, so the decision
+carries the same attribution as the other events. `GraphService` records the
+provenance decision this way.
+
+### Verifying an input against a digest
+
+The evaluation input is never recorded, only a salted digest of it, so the audit
+log does not reveal what was asked. An administrator holding a candidate input
+can confirm it produced the recorded digest:
+
+```
+POST /v1/policy/decision/input
+```
+
+The request carries the candidate `input` and the recorded `digest`, in the form
+`hmac-sha256:<hex>`. The response reports whether they match. The route is
+restricted to the `policy:audit-hash:view` global action.
+
+The digest is an HMAC-SHA256 of the input rendered as canonical JSON (object keys
+sorted), keyed with `OPA_AUDIT_INPUT_SALT`. The salt is held only by the broker
+process, so a digest cannot be recomputed from the audit log alone. Generate one
+per deployment with `openssl rand -hex 32`. When the salt is not set the digest
+is computed with an empty salt and is not safe to compare across deployments; the
+verification endpoint reports this rather than returning a misleading result.
+
+See [Environment variables](/dev_env_vars.md#open-policy-agent-policy-loading)
+for the full list of policy audit variables.

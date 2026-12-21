@@ -25,12 +25,43 @@ See: https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-acti
 | intention-close | Final event when an intention is closed. |
 | intention-open | Initial event when an application opens. |
 | package-approval |  |
+| policy-decision | A policy evaluation decision. See below. |
 | process-end |  |
 | process-start |  |
 | sync-tools |  |
 | sync-graph |  |
 | generate-secret-id | Generation of a secret id for an application |
 | token-generation | Generation of a token for an application |
+
+### Policy decision events
+
+A `policy-decision` event records one evaluation of the Open Policy Agent policy.
+The decision details are in a root level `policy` object, not under `labels`:
+
+| Field | Description |
+| --- | --- |
+| policy.entrypoint | The policy entrypoint that was evaluated. |
+| policy.reason | Why the decision did not produce a usable result: `no_policy_loaded`, `no_result`, `evaluation_error`, or `evaluation_exception`. |
+| policy.revision | Identifier of the policy that decided: the sha256 of the loaded bytes, or `none` when no policy was loaded. Ties a decision to the exact bundle that produced it. |
+| policy.source | Where the policy was loaded from. |
+| policy.result | The result the policy returned, when it was small enough to record. |
+| policy.resultDigest | Digest of the result, when the result was too large to record. |
+| policy.input | The evaluation input, when it was small enough to record. |
+| policy.inputDigest | Salted digest of the input. Always recorded when the decision has an input. |
+| policy.inputDigestAlgorithm | The algorithm the input digest was produced with. |
+
+The unique identifier of the decision is recorded as `event.id`, and the
+evaluation time as `event.duration`, rather than inside the `policy` object.
+
+A decision records the tracing fields of the work that triggered it, so all
+decisions for a piece of work share a `transaction.id` or `trace.id`, like the
+other audit events.
+
+The evaluation input is recorded when it is small enough to record. To confirm
+what a decision was made about, an administrator holding a candidate input can
+check it against the recorded digest with `POST /v1/policy/decision/input`,
+restricted to the `policy:audit-hash:view` global action. See
+[Open Policy Agent policy module](/dev_opa_policy.md#verifying-an-input-against-a-digest).
 
 #### Actions
 

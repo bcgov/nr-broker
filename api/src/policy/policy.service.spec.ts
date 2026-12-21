@@ -95,7 +95,11 @@ describe('PolicyService', () => {
       'skipped',
       undefined,
       'No policy loaded',
-      expect.anything(),
+      expect.objectContaining({
+        reason: 'no_policy_loaded',
+        input: { update: { type: 'manual' } },
+        revision: 'none',
+      }),
     );
   });
 
@@ -120,7 +124,60 @@ describe('PolicyService', () => {
       'success',
       expect.anything(),
       undefined,
-      expect.objectContaining({ source: expect.stringContaining('file') }),
+      expect.objectContaining({
+        source: expect.stringContaining('file'),
+        // The revision identifies the loaded bytes, independent of the source.
+        revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+        durationMs: expect.any(Number),
+      }),
+    );
+  });
+
+  it('records the request as tracing context when it is supplied', async () => {
+    const { service, recordPolicyDecision } = await loadService({
+      OPA_WASM_FILE: BUNDLE_TAR_GZ,
+    });
+    await service.onModuleInit();
+    const req = { headers: {}, ip: '10.0.0.1' };
+    service.evaluate(
+      'broker/graph/provenance/allow',
+      { update: { type: 'manual' } },
+      undefined,
+      { request: req, trace: { transactionId: 'txn-1', traceId: 'trace-1' } },
+    );
+    expect(recordPolicyDecision).toHaveBeenCalledWith(
+      'broker/graph/provenance/allow',
+      'success',
+      expect.anything(),
+      undefined,
+      expect.objectContaining({
+        request: req,
+        trace: { transactionId: 'txn-1', traceId: 'trace-1' },
+      }),
+    );
+  });
+
+  it('records only the input digest when the evaluation is secure', async () => {
+    const { service, recordPolicyDecision } = await loadService({
+      OPA_WASM_FILE: BUNDLE_TAR_GZ,
+    });
+    await service.onModuleInit();
+    service.evaluate(
+      'broker/graph/provenance/allow',
+      { update: { type: 'manual' } },
+      undefined,
+      { secure: true },
+    );
+    expect(recordPolicyDecision).toHaveBeenCalledWith(
+      'broker/graph/provenance/allow',
+      'success',
+      expect.anything(),
+      undefined,
+      expect.objectContaining({
+        input: undefined,
+        inputDigest: expect.stringMatching(/^hmac-sha256:[0-9a-f]+$/),
+        inputDigestAlgorithm: 'hmac-sha256',
+      }),
     );
   });
 

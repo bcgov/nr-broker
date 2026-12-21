@@ -3,6 +3,7 @@ import { from, map } from 'rxjs';
 import merge from 'lodash.merge';
 import os from 'os';
 import snakecaseKeys from 'snakecase-keys';
+import { randomUUID } from 'node:crypto';
 
 import { AuditStreamerService } from './audit-streamer.service';
 import { EdgeEntity } from '../persistence/entity/edge.entity';
@@ -16,9 +17,19 @@ import { CloudEmbeddable } from '../intention/entity/cloud.embeddable';
 import { ActionErrorDto } from '../intention/dto/action-error.dto';
 import { ArtifactEmbeddable } from '../intention/entity/artifact.embeddable';
 import { UserEmbeddable } from '../intention/entity/user.embeddable';
-import { APP_ENVIRONMENT } from '../constants';
+import { APP_ENVIRONMENT, OPA_AUDIT_INPUT_MAX_LENGTH, OPA_AUDIT_RESULT_MAX_LENGTH } from '../constants';
 import { UserUtil } from '../util/user.util';
 import { syncFailure } from '../util/sync-result.util';
+import {
+  POLICY_DIGEST_ALGORITHM,
+  digestOf,
+  digestPolicyInput,
+} from '../policy/policy-digest.util';
+import {
+  PolicyDecisionAuditDetails,
+  PolicyDecisionDto,
+  PolicyDecisionOutcome,
+} from '../policy/dto/policy-decision.dto';
 
 const hostInfo = {
   host: {
@@ -694,29 +705,44 @@ export class AuditService {
   }
 
   /**
-   * Records a policy evaluation decision in the audit activity log. The decision
-   * log captures the entrypoint that was evaluated, its outcome, the result it
-   * returned and, on failure, the error, so an OPA evaluation can be traced.
+   * Records a policy evaluation decision in the audit activity log. The
+   * decision answers who asked, what was asked, which policy decided, and how
+   * long it took, so an OPA evaluation can be traced end to end.
+   *
+   * The decision details live in a root level `policy` object rather than under
+   * `labels`, so they are queryable as first class audit fields. The decision
+   * identity is recorded on the event itself (`event.id`), and the evaluation
+   * duration as `event.duration`, so they are not repeated in the policy
+   * object. The evaluation input is recorded when it is small enough to record;
+   * a longer input is replaced by its salted digest, which an administrator can
+   * verify against a candidate input.
    *
    * @param entrypoint The policy entrypoint that was evaluated
    * @param outcome The outcome of the evaluation
    * @param result The result the policy returned, when the evaluation succeeded
    * @param error The error that was thrown, when the evaluation failed
-   * @param context Extra context for the decision, such as the policy source
+   * @param details The decision details: duration, input, and tracing
    */
   public recordPolicyDecision(
     entrypoint: string,
-    outcome: 'success' | 'failure' | 'skipped',
+    outcome: PolicyDecisionOutcome,
     result: unknown,
     error: unknown,
-    context: Record<string, unknown> = {},
+    details: PolicyDecisionAuditDetails = {},
   ) {
+    const decision = this.buildPolicyDecision(
+      entrypoint,
+      result,
+      details,
+    );
     from([
       {
         event: {
           action: 'policy-decision',
           category: 'process',
           dataset: 'broker.audit',
+          duration: details.durationMs,
+          id: randomUUID(),
           kind: 'event',
           type: outcome === 'skipped' ? 'info' : outcome,
           outcome:
@@ -726,13 +752,19 @@ export class AuditService {
                 ? 'success'
                 : 'failure',
         },
-        labels: {
-          policy: {
-            entrypoint,
-            ...(result !== undefined ? { result } : {}),
-            ...('source' in context ? { source: context.source } : {}),
-          },
-        },
+        // Correlate the decision with the intention or request that triggered
+        // it, using the same tracing fields as the other audit events.
+        ...(details.trace
+          ? {
+              ...(details.trace.transactionId
+                ? { transaction: { id: details.trace.transactionId } }
+                : {}),
+              ...(details.trace.traceId
+                ? { trace: { id: details.trace.traceId } }
+                : {}),
+            }
+          : {}),
+        policy: decision,
       },
     ])
       .pipe(
@@ -743,10 +775,53 @@ export class AuditService {
         map(this.addMetadataActivityFunc()),
         map(this.addServiceFunc),
         map(this.addTimestampFunc()),
+        // Record who asked and from where, so the decision carries the same
+        // attribution as the other audit events. Both are no-ops when the
+        // caller is unknown.
+        map(this.addAuthFunc(details.jwt)),
+        map(this.addSourceFunc(details.request)),
       )
       .subscribe((ecsObj) => {
         this.stream.putRecord(ecsObj);
       });
+  }
+
+  /**
+   * Builds the root level policy object of a decision record.
+   *
+   * @param entrypoint The policy entrypoint that was evaluated
+   * @param result The result the policy returned, when the evaluation succeeded
+   * @param details The decision details
+   * @returns The policy object for the audit document
+   */
+  private buildPolicyDecision(
+    entrypoint: string,
+    result: unknown,
+    details: PolicyDecisionAuditDetails,
+  ): PolicyDecisionDto {
+    const resultRecorded =
+      result !== undefined &&
+      JSON.stringify(result)?.length <= OPA_AUDIT_RESULT_MAX_LENGTH;
+    const inputRecorded =
+      details.input !== undefined &&
+      JSON.stringify(details.input)?.length <= OPA_AUDIT_INPUT_MAX_LENGTH;
+    return {
+      entrypoint,
+      ...(details.reason ? { reason: details.reason } : {}),
+      revision: details.revision ?? 'unknown',
+      source: details.source ?? 'none',
+      ...(resultRecorded ? { result } : {}),
+      ...(result !== undefined && !resultRecorded
+        ? { resultDigest: digestOf(JSON.stringify(result)) }
+        : {}),
+      ...(inputRecorded ? { input: details.input } : {}),
+      ...(details.input !== undefined
+        ? { inputDigest: digestPolicyInput(details.input) }
+        : {}),
+      ...(details.input !== undefined
+        ? { inputDigestAlgorithm: POLICY_DIGEST_ALGORITHM }
+        : {}),
+    };
   }
 
   /**
