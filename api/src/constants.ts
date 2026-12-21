@@ -282,10 +282,14 @@ export const OPA_AUDIT_INPUT_SALT = process.env.OPA_AUDIT_INPUT_SALT ?? '';
  * its salted digest.
  */
 export const OPA_AUDIT_INPUT_MAX_LENGTH =
-  Number(process.env.OPA_AUDIT_INPUT_MAX_LENGTH) || 512;
+  Number.isFinite(Number(process.env.OPA_AUDIT_INPUT_MAX_LENGTH || 512))
+    ? Number(process.env.OPA_AUDIT_INPUT_MAX_LENGTH || 512)
+    : 512;
 /**
  * The largest number of characters of a policy result that is recorded in the
  * decision log. Longer results are replaced by their digest.
  */
 export const OPA_AUDIT_RESULT_MAX_LENGTH =
-  Number(process.env.OPA_AUDIT_RESULT_MAX_LENGTH) || 512;
+  Number.isFinite(Number(process.env.OPA_AUDIT_RESULT_MAX_LENGTH || 512))
+    ? Number(process.env.OPA_AUDIT_RESULT_MAX_LENGTH || 512)
+    : 512;
