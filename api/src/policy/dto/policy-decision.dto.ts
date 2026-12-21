@@ -115,8 +115,8 @@ export interface PolicyDecisionAuditDetails {
   revision?: string;
   /** Where the policy was loaded from. */
   source?: string;
-  /** How long the evaluation took, in milliseconds. Recorded as `event.duration`. */
-  durationMs?: number;
+  /** How long the evaluation took, in nanoseconds. Recorded as `event.duration`. */
+  durationNs?: number;
   /** Why the decision did not produce a usable result. */
   reason?: PolicyDecisionReason;
   /** The evaluation input, recorded when small enough to record. */

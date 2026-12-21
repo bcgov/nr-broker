@@ -741,7 +741,7 @@ export class AuditService {
           action: 'policy-decision',
           category: 'process',
           dataset: 'broker.audit',
-          duration: details.durationMs,
+          duration: details.durationNs,
           id: randomUUID(),
           kind: 'event',
           type: outcome === 'skipped' ? 'info' : outcome,

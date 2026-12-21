@@ -173,7 +173,7 @@ The decision details live in a root level `policy` object rather than under
 | `policy.inputDigestAlgorithm` | keyword | The algorithm the input digest was produced with. |
 
 The decision also carries `event.id` (the unique identifier of the decision) and
-`event.duration` (the evaluation time, in milliseconds, matching the ECS
+`event.duration` (the evaluation time, in nanoseconds, matching the ECS
 convention used by the HTTP access log), plus the standard `event.outcome`.
 
 A caller can pass `secure: true` to `evaluate` to force digest-only recording,

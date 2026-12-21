@@ -128,7 +128,7 @@ describe('PolicyService', () => {
         source: expect.stringContaining('file'),
         // The revision identifies the loaded bytes, independent of the source.
         revision: expect.stringMatching(/^[0-9a-f]{64}$/),
-        durationMs: expect.any(Number),
+        durationNs: expect.any(Number),
       }),
     );
   });

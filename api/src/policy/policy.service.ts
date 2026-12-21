@@ -173,7 +173,7 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
     const start = process.hrtime.bigint();
     try {
       const resultSet = this.policy.evaluate(input, entrypoint);
-      const durationMs = elapsedMs(start);
+      const durationNs = elapsedNs(start);
       if (resultSet == null) {
         // Eval error
         this.audit(
@@ -184,7 +184,7 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
           input,
           {
             ...options,
-            durationMs,
+            durationNs,
             reason: 'evaluation_error',
           },
         );
@@ -193,7 +193,7 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
         // No result
         this.audit(entrypoint, 'failure', undefined, 'No result', input, {
           ...options,
-          durationMs,
+          durationNs,
           reason: 'no_result',
         });
         return undefined;
@@ -201,14 +201,14 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
         const result = resultSet[0].result as PolicyEntrypointOutput<E>;
         this.audit(entrypoint, 'success', result, undefined, input, {
           ...options,
-          durationMs,
+          durationNs,
         });
         return result;
       }
     } catch (error) {
       this.audit(entrypoint, 'failure', undefined, error, input, {
         ...options,
-        durationMs: elapsedMs(start),
+        durationNs: elapsedNs(start),
         reason: 'evaluation_exception',
       });
       return undefined;
@@ -319,11 +319,11 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
 }
 
 /**
- * Elapsed wall time since a high resolution start, in milliseconds.
+ * Elapsed wall time since a high resolution start, in nanoseconds.
  *
  * @param start The value from `process.hrtime.bigint()` at the start
- * @returns The elapsed time in milliseconds
+ * @returns The elapsed time in nanoseconds
  */
-function elapsedMs(start: bigint): number {
-  return Number(process.hrtime.bigint() - start) / 1e6;
+function elapsedNs(start: bigint): number {
+  return Number(process.hrtime.bigint() - start);
 }
