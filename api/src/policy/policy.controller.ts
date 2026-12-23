@@ -12,7 +12,8 @@ import {
 /**
  * The policy endpoints. These are administrative: they expose how the policy is
  * configured and let an administrator confirm what a decision was made about,
- * without the audit log ever carrying the decision input itself.
+ * without the audit log ever carrying the decision input or an oversized
+ * result itself.
  */
 @ApiTags('policy')
 @Controller({
@@ -23,10 +24,12 @@ export class PolicyController {
   constructor(private readonly inputVerify: PolicyInputVerifyService) {}
 
   /**
-   * Computes the audit hash for a policy input.
+   * Computes the audit hash for a policy input or result.
    *
    * This lets an administrator compute the digest, so they can compare it against the recorded digest in
-   * the audit log. Restricted to: policy:audit-hash:view
+   * the audit log. Supply exactly one of `input` or `result`: the input is digested as canonical JSON and
+   * matches `policy.inputDigest`, while the result is digested as plain JSON and matches `policy.resultDigest`.
+   * Restricted to: policy:audit-hash:view
    */
   @Post('audit-hash')
   @UseGuards(BrokerOidcAuthGuard)
@@ -35,12 +38,12 @@ export class PolicyController {
   @UsePipes(new ValidationPipe({ transform: true }))
   @ApiResponse({
     status: 200,
-    description: 'The computed audit hash for the input',
+    description: 'The computed audit hash for the input or result',
     type: PolicyAuditHashResultDto,
   })
   auditHash(
     @Body() body: PolicyAuditHashDto,
   ): PolicyAuditHashResultDto {
-    return this.inputVerify.auditHash(body.input);
+    return this.inputVerify.auditHash(body);
   }
 }

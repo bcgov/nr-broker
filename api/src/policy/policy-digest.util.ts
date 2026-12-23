@@ -34,6 +34,19 @@ export function digestOf(value: string): string {
 }
 
 /**
+ * Digests a result the way the audit log records it: a plain JSON serialization
+ * of the value, not canonicalized. The audit recorder and the audit-hash route
+ * must agree on this rendering, so the digest an administrator computes for a
+ * candidate result matches the recorded one.
+ *
+ * @param value The result to digest
+ * @returns The digest, in the form `algorithm:hex`
+ */
+export function digestPolicyResult(value: unknown): string {
+  return digestOf(JSON.stringify(value));
+}
+
+/**
  * Whether a candidate input produces the recorded digest.
  *
  * The comparison is constant time, so a caller cannot learn anything about the

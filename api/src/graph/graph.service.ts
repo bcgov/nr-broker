@@ -5,6 +5,7 @@ import {
   MessageEvent,
   NotFoundException,
 } from '@nestjs/common';
+import { PolicyDecisionException } from '../policy/policy-decision.exception';
 import { Request } from 'express';
 import ejs from 'ejs';
 import { ValidationError, wrap } from '@mikro-orm/core';
@@ -527,19 +528,32 @@ export class GraphService {
     provenance: ProvenanceOrigin,
     req?: Request,
   ): boolean {
-    return (
-      this.policyService.evaluate(
-        'broker/graph/provenance/allow',
-        {
-          records: (currentProvenance ?? []).map(
-            (provenance) => provenance.policyRecord,
-          ),
-          update: provenance.policyRecord,
-        },
-        undefined,
-        { request: req },
-      ) ?? false
-    );
+    try {
+      return (
+        this.policyService.evaluate(
+          'broker/graph/provenance/allow',
+          {
+            records: (currentProvenance ?? []).map(
+              (provenance) => provenance.policyRecord,
+            ),
+            update: provenance.policyRecord,
+          },
+          undefined,
+          { request: req },
+        ) ?? false
+      );
+    } catch (error) {
+      // The server could not decide, so surface the decision identifier to the
+      // caller; an administrator can look it up in the audit log.
+      if (error instanceof PolicyDecisionException) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          message: 'Update denied',
+          error: `The update could not be checked because the policy evaluation did not complete (decision ${error.decisionId}). Ask an administrator to look up ${error.decisionId} in the audit log.`,
+        });
+      }
+      throw error;
+    }
   }
 
   private provenanceDeniedException(provenance: ProvenanceOrigin) {

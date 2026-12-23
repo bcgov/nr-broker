@@ -14,7 +14,8 @@ input, and records each decision to the audit log.
 
 The service is provided by `PolicyModule` (`api/src/policy/policy.module.ts`),
 which is imported by `AppModule`. A load failure is logged but does not stop the
-application from starting; until a load succeeds, evaluations are skipped.
+application from starting; until a load succeeds, evaluations are skipped and
+throw a `PolicyNotLoadedException` carrying the decision identifier.
 
 ## Configuring the source
 
@@ -53,20 +54,39 @@ entrypoints `broker/graph/provenance`, `broker/graph/provenance/allow`, and
 `evaluate` is synchronous and typed by an entrypoint registry
 (`api/src/policy/policy-entrypoints.ts`): the entrypoint name maps to its input
 and output contracts, so the compiler checks both at every call site. It
-returns the result of the policy evaluation for the entrypoint, or `undefined`
-when no policy is loaded or the evaluation failed. A data document can be
-supplied as the third argument and is loaded with `setData` before evaluation.
+returns the result of the policy evaluation for the entrypoint. When no policy
+is loaded or the evaluation did not produce a usable result, it throws a
+`PolicyNotLoadedException` or `PolicyDecisionException` carrying the unique
+identifier of the recorded decision, so the caller can surface the identifier
+and an administrator can look the decision up in the audit log. A caller that
+must fail open or closed on a policy outage must handle these explicitly;
+an unhandled throw surfaces as an HTTP 500. A data document can be supplied as
+the third argument and is loaded with `setData` before evaluation.
 
 ```typescript
 import { PolicyService } from './policy/policy.service';
+import { PolicyDecisionException } from './policy/policy-decision.exception';
 
-const allowed = this.policyService.evaluate(
-  'broker/graph/provenance/allow',
-  {
-    records: [{ type: 'catalog', repository: 'repo', path: 'catalog.yaml' }],
-    update: { type: 'opensearch' },
-  },
-) ?? false;
+try {
+  const allowed = this.policyService.evaluate(
+    'broker/graph/provenance/allow',
+    {
+      records: [{ type: 'catalog', repository: 'repo', path: 'catalog.yaml' }],
+      update: { type: 'opensearch' },
+    },
+  ) ?? false;
+} catch (error) {
+  // Translate the failure to the caller's error contract, keeping the
+  // decision identifier visible.
+  if (error instanceof PolicyDecisionException) {
+    throw new ForbiddenException({
+      statusCode: 403,
+      message: 'Update denied',
+      error: `The update could not be checked (decision ${error.decisionId}).`,
+    });
+  }
+  throw error;
+}
 ```
 
 To add a new entrypoint, add it to the `PolicyEntrypointContracts` map with its
@@ -135,7 +155,9 @@ fails when the two lists differ.
 
 The allowed actions are static for a logged in user, so they are evaluated once
 per set of roles (`GlobalActionService`) and cached. The decision is audited when
-it is first evaluated.
+it is first evaluated. A policy failure inside the guard fails closed: no
+actions are allowed and the failed decision is audited with its decision
+identifier, so it remains traceable.
 
 - **API**: mark a route with `@RequireAnyOf(allowGlobalActions('graph:edge:add'), ...)`
   (`api/src/require.decorator.ts`). `BrokerOidcAuthGuard` allows the request when
@@ -166,18 +188,26 @@ The decision details live in a root level `policy` object rather than under
 | `policy.reason` | keyword | Why the decision did not produce a usable result: `no_policy_loaded`, `no_result`, `evaluation_error`, or `evaluation_exception`. |
 | `policy.revision` | keyword | Identifier of the policy that decided: the sha256 of the loaded bytes, or `none` when no policy was loaded. |
 | `policy.source` | keyword | Where the policy was loaded from. |
+| `policy.secure` | boolean | When true, the input is never recorded. Explains why only `policy.inputDigest` is present when `policy.input` is missing. |
 | `policy.result` | — | The result the policy returned, when it was small enough to record. |
 | `policy.resultDigest` | keyword | Digest of the result, when the result was too large to record. |
 | `policy.input` | — | The evaluation input, when it was small enough to record. |
 | `policy.inputDigest` | keyword | Salted digest of the input. Always recorded when the decision has an input. |
 | `policy.inputDigestAlgorithm` | keyword | The algorithm the input digest was produced with. |
 
-The decision also carries `event.id` (the unique identifier of the decision) and
-`event.duration` (the evaluation time, in nanoseconds, matching the ECS
-convention used by the HTTP access log), plus the standard `event.outcome`.
+The decision also carries `event.id` (the unique identifier of the decision,
+minted by `PolicyService` so the thrown exception and the recorded decision
+share it), the evaluation timing as `event.duration` (rounded milliseconds,
+like the other events), `event.duration_ns` (the high resolution duration in
+nanoseconds), and `event.start` and `event.end` (when the evaluation began and
+ended), plus the standard `event.outcome`. When the evaluation did not produce
+a usable result, the exception thrown to the caller carries the same
+identifier, so the user can be told which decision to look up.
 
 A caller can pass `secure: true` to `evaluate` to force digest-only recording,
-so the input is never written to the audit log even when it would fit.
+so the input is never written to the audit log even when it would fit. The
+decision records `policy.secure` as true, so a reader can tell a secure
+decision apart from one whose input was simply too large to record.
 
 ### Tracing a decision
 
@@ -200,7 +230,7 @@ the audit source fields and `jwt` as the audit auth fields, so the decision
 carries the same attribution as the other events. `GraphService` records the
 provenance decision this way.
 
-### Verifying an input against a digest
+### Verifying an input or a result against a digest
 
 The evaluation input is recorded when it is small enough to record. When it is
 not recorded, the decision carries its salted digest instead, so the audit log
@@ -211,10 +241,13 @@ compute its digest and compare it against the recorded digest:
 POST /v1/policy/audit-hash
 ```
 
-The request carries the candidate `input`. The response returns the computed
-digest, in the form `hmac-sha256:<hex>`, for the administrator to compare against
-the recorded `policy.inputDigest` in the audit log. The route is restricted to
-the `policy:audit-hash:view` global action.
+The request carries the candidate `input` or `result`, but not both. The
+`input` is digested as canonical JSON (object keys sorted) and matches the
+recorded `policy.inputDigest`; the `result` is digested as plain JSON and
+matches the recorded `policy.resultDigest`, so an oversized result can also be
+verified. The response returns the computed digest, in the form
+`hmac-sha256:<hex>`, for the administrator to compare against the audit log.
+The route is restricted to the `policy:audit-hash:view` global action.
 
 The digest is an HMAC-SHA256 of the input rendered as canonical JSON (object keys
 sorted), keyed with `OPA_AUDIT_INPUT_SALT`. The salt is held only by the broker

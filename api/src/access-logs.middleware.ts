@@ -6,9 +6,9 @@ export class AccessLogsMiddleware implements NestMiddleware {
   constructor(private readonly auditService: AuditService) {}
 
   use(req: any, res: any, next: () => void) {
-    const startDate = new Date();
+    const startDate = Temporal.Now.instant();
     res.on('finish', () => {
-      this.auditService.recordHttpAccess(req, res, startDate, new Date());
+      this.auditService.recordHttpAccess(req, res, startDate, Temporal.Now.instant());
     });
     next();
   }

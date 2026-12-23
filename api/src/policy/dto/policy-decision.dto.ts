@@ -1,5 +1,3 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
 /**
  * The outcome of a policy evaluation. `skipped` means the evaluation never ran,
  * because no policy was loaded.
@@ -22,114 +20,45 @@ export type PolicyDecisionReason =
   | 'evaluation_exception';
 
 /**
- * The audit record of a single policy decision. This is the shape of the
- * `policy` object at the root of the audit document. The decision identity is
- * recorded on the event itself (`event.id`), so it is not repeated here.
+ * The details of a policy decision that do not depend on whether the input may
+ * be recorded.
  */
-export class PolicyDecisionDto {
+export interface PolicyDecisionAuditBase {
+  /** The unique identifier of the decision. Recorded as `event.id`. */
+  id: string;
   /**
-   * The policy entrypoint that was evaluated.
+   * When true, the input is never recorded, even when it would fit. Recorded
+   * on the decision so a reader can tell why `input` is missing when only its
+   * digest is present.
    */
-  @ApiProperty({ description: 'The policy entrypoint that was evaluated' })
-  entrypoint: string;
-
-  /**
-   * Why the decision did not produce a usable result, when it did not.
-   */
-  @ApiPropertyOptional({
-    description: 'Why the decision did not produce a usable result',
-    enum: [
-      'no_policy_loaded',
-      'no_result',
-      'evaluation_error',
-      'evaluation_exception',
-    ],
-  })
-  reason?: PolicyDecisionReason;
-
-  /**
-   * The identifier of the policy that made the decision, so a decision can be
-   * tied to the bundle that produced it.
-   */
-  @ApiProperty({ description: 'Identifier of the policy that decided' })
-  revision: string;
-
-  /**
-   * Where the policy was loaded from.
-   */
-  @ApiProperty({ description: 'Where the policy was loaded from' })
-  source: string;
-
-  /**
-   * The result the policy returned, when it was small enough to record.
-   */
-  @ApiPropertyOptional({
-    description: 'The result the policy returned, when small enough to record',
-  })
-  result?: unknown;
-
-  /**
-   * A digest of the recorded result, when the result was too large to record.
-   */
-  @ApiPropertyOptional({
-    description: 'Digest of the result when it was too large to record',
-  })
-  resultDigest?: string;
-
-  /**
-   * The evaluation input, when it was small enough to record. When the input
-   * was not recorded, an administrator can compute the digest of a candidate
-   * input with `POST /v1/policy/audit-hash` and compare it against the
-   * recorded digest. The digest is always recorded alongside the input, when
-   * there is one.
-   */
-  @ApiPropertyOptional({
-    description: 'The evaluation input, when small enough to record',
-  })
-  input?: unknown;
-
-  /**
-   * The salted digest of the evaluation input. Always recorded when the
-   * decision has an input, so the input can be verified even when it was too
-   * large to record.
-   */
-  @ApiPropertyOptional({
-    description: 'Salted digest of the input, always recorded when there is one',
-  })
-  inputDigest?: string;
-
-  /**
-   * The algorithm the input digest was produced with.
-   */
-  @ApiPropertyOptional({
-    description: 'The algorithm the input digest was produced with',
-  })
-  inputDigestAlgorithm?: string;
-}
-
-/**
- * The details of a single policy decision, as passed to the audit service.
- */
-export interface PolicyDecisionAuditDetails {
+  secure?: boolean;
   /** The identifier of the policy that made the decision. */
-  revision?: string;
+  revision: string;
   /** Where the policy was loaded from. */
-  source?: string;
-  /** How long the evaluation took, in nanoseconds. Recorded as `event.duration`. */
-  durationNs?: number;
+  source: string;
+  /**
+   * How long the evaluation took. Recorded as `event.duration` (rounded to
+   * milliseconds) and `event.duration_ns`.
+   */
+  duration: Temporal.Duration;
+
+  entrypoint: string;
+  /** When the evaluation began. Recorded as `event.start`. */
+  start: Temporal.Instant;
+  /** When the evaluation ended. Recorded as `event.end`. */
+  end: Temporal.Instant;
   /** Why the decision did not produce a usable result. */
   reason?: PolicyDecisionReason;
-  /** The evaluation input, recorded when small enough to record. */
-  input?: unknown;
-  /** When true, the input is never recorded, even when it would fit. */
-  secure?: boolean;
+  /** The result the policy returned, when it was small enough to record. */
+  result?: unknown;
+  /** A digest of the result, when the result was too large to record. */
+  resultDigest?: string;
   /**
-   * A precomputed digest of the input. Recorded in place of the input, so a
-   * secure decision still carries a verifiable fingerprint of what was asked.
-   * When supplied, it is copied to the emitted policy object as is.
+   * The digest of the input. Recorded for every decision that has an input, so
+   * a secure decision still carries a verifiable fingerprint of what was asked.
    */
   inputDigest?: string;
-  /** The algorithm the precomputed `inputDigest` was produced with. */
+  /** The algorithm the `inputDigest` was produced with. */
   inputDigestAlgorithm?: string;
   /** The intention or action the decision belongs to, for tracing. */
   trace?: {
@@ -143,3 +72,28 @@ export interface PolicyDecisionAuditDetails {
   /** The token claims of the caller, for the audit auth fields. */
   jwt?: any;
 }
+
+/**
+ * A decision whose input may be recorded when small enough to record.
+ */
+export interface OpenPolicyDecisionAuditDetails extends PolicyDecisionAuditBase {
+  secure?: false;
+  /** The evaluation input, when it was small enough to record. */
+  input?: unknown;
+}
+
+/**
+ * A decision whose input is never recorded, even when it would fit. The input
+ * must not be supplied; supply `inputDigest` to keep a fingerprint of it.
+ */
+export interface SecurePolicyDecisionAuditDetails extends PolicyDecisionAuditBase {
+  secure: true;
+  input?: never;
+}
+
+/**
+ * The details of a single policy decision, as passed to the audit service.
+ * Discriminated by `secure`: a secure decision can never carry its input.
+ */
+export type PolicyDecisionAuditDetails =
+  OpenPolicyDecisionAuditDetails | SecurePolicyDecisionAuditDetails;

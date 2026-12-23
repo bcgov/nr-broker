@@ -52,12 +52,17 @@ async function loadService(env: Record<string, string>) {
     }
   }
   const { PolicyService } = await import('./policy.service');
+  // Import the exception classes from the same reset module graph as the
+  // service, so instanceof checks match the classes the service throws.
+  const { PolicyDecisionException, PolicyNotLoadedException } = await import(
+    './policy-decision.exception',
+  );
   const recordPolicyDecision = vi.fn();
   const auditService = { recordPolicyDecision };
   const service = new PolicyService(
     auditService as unknown as ConstructorParameters<typeof PolicyService>[0],
   );
-  return { service, recordPolicyDecision };
+  return { service, recordPolicyDecision, PolicyDecisionException, PolicyNotLoadedException };
 }
 
 describe('extractPolicyWasm', () => {
@@ -82,20 +87,29 @@ describe('PolicyService', () => {
     expect(service.isLoaded()).toBe(false);
   });
 
-  it('skips and audits an evaluation when no policy is loaded', async () => {
-    const { service, recordPolicyDecision } = await loadService({});
+  it('throws and audits an evaluation when no policy is loaded', async () => {
+    const { service, recordPolicyDecision, PolicyDecisionException, PolicyNotLoadedException } = await loadService({});
     await service.onModuleInit();
-    const result = await service.evaluate(
-      'broker/graph/provenance/allow',
-      { update: { type: 'manual' } },
-    );
-    expect(result).toBeUndefined();
+    let decisionId = '';
+    try {
+      service.evaluate(
+        'broker/graph/provenance/allow',
+        { update: { type: 'manual' } },
+      );
+      expect.unreachable('evaluate should throw when no policy is loaded');
+    } catch (error) {
+      expect(error).toBeInstanceOf(PolicyNotLoadedException);
+      expect(error).toBeInstanceOf(PolicyDecisionException);
+      decisionId = (error as InstanceType<typeof PolicyDecisionException>).decisionId;
+      expect((error as InstanceType<typeof PolicyDecisionException>).reason).toBe(
+        'no_policy_loaded',
+      );
+    }
     expect(recordPolicyDecision).toHaveBeenCalledWith(
-      'broker/graph/provenance/allow',
       'skipped',
       undefined,
-      'No policy loaded',
       expect.objectContaining({
+        id: decisionId,
         reason: 'no_policy_loaded',
         input: { update: { type: 'manual' } },
         revision: 'none',
@@ -120,15 +134,14 @@ describe('PolicyService', () => {
     );
     expect(result).toEqual([{ result: true }]);
     expect(recordPolicyDecision).toHaveBeenCalledWith(
-      'broker/graph/provenance/allow',
       'success',
-      expect.anything(),
       undefined,
       expect.objectContaining({
+        entrypoint: 'broker/graph/provenance/allow',
         source: expect.stringContaining('file'),
         // The revision identifies the loaded bytes, independent of the source.
         revision: expect.stringMatching(/^[0-9a-f]{64}$/),
-        durationNs: expect.any(Number),
+        duration: expect.any(Temporal.Duration),
       }),
     );
   });
@@ -146,11 +159,10 @@ describe('PolicyService', () => {
       { request: req, trace: { transactionId: 'txn-1', traceId: 'trace-1' } },
     );
     expect(recordPolicyDecision).toHaveBeenCalledWith(
-      'broker/graph/provenance/allow',
       'success',
-      expect.anything(),
       undefined,
       expect.objectContaining({
+        entrypoint: 'broker/graph/provenance/allow',
         request: req,
         trace: { transactionId: 'txn-1', traceId: 'trace-1' },
       }),

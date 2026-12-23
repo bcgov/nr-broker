@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDefined } from 'class-validator';
 
 /**
- * The request to compute the audit hash for a policy input.
+ * The request to compute the audit hash for a policy input or result. Exactly
+ * one of `input` or `result` must be supplied: the input is digested as
+ * canonical JSON, while the result is digested as plain JSON, matching how the
+ * audit log records each.
  */
 export class PolicyAuditHashDto {
   /**
@@ -10,13 +12,22 @@ export class PolicyAuditHashDto {
    */
   @ApiProperty({
     description: 'The candidate policy input to compute the audit hash for',
+    required: false,
   })
-  @IsDefined()
-  input: unknown;
+  input?: unknown;
+
+  /**
+   * The candidate policy result to compute the audit hash for.
+   */
+  @ApiProperty({
+    description: 'The candidate policy result to compute the audit hash for',
+    required: false,
+  })
+  result?: unknown;
 }
 
 /**
- * The computed audit hash for a policy input.
+ * The computed audit hash for a policy input or result.
  */
 export class PolicyAuditHashResultDto {
   /**
