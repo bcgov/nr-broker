@@ -36,7 +36,7 @@ See: https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-acti
 ### Policy decision events
 
 A `policy-decision` event records one evaluation of the Open Policy Agent policy.
-The decision details are in a root level `policy` object, not under `labels`:
+The decision details are in a root level `policy` object:
 
 | Field | Description |
 | --- | --- |
@@ -54,23 +54,22 @@ The decision details are in a root level `policy` object, not under `labels`:
 The unique identifier of the decision is recorded as `event.id`, the
 evaluation time as `event.duration` (rounded milliseconds, like the other
 events) and `event.duration_ns` (the high resolution duration), with
-`event.start` and `event.end` marking when the evaluation began and ended,
-rather than inside the `policy` object. When a decision did not produce a
-usable result, the caller is told the identifier, so it can be looked up here.
+`event.start` and `event.end` marking when the evaluation began and ended.
+When a decision did not produce a usable result, the caller is told the
+identifier, so it can be looked up here.
 
 A decision records the tracing fields of the work that triggered it, so all
 decisions for a piece of work share a `transaction.id` or `trace.id`, like the
-other audit events.
+other audit events. The `user` and `url.original` fields identify the logged in
+user and the endpoint behind the decision.
 
-The evaluation input is recorded when it is small enough to record. When it is
-not recorded, the decision carries its salted digest instead. To confirm what a
-decision was made about, an administrator holding a candidate input can compute
-its digest with `POST /v1/policy/audit-hash` and compare it against the recorded
-`policy.inputDigest`. The request carries the candidate `input`; the response
-returns the computed digest, in the form `algorithm:hex`, for the administrator
-to compare. The same route also verifies an oversized result: supply the
-candidate `result` instead of `input`, and compare the response against the
-recorded `policy.resultDigest`. The route is restricted to the
+The evaluation input is recorded when it is small enough to record; a longer
+input is replaced by its salted digest. To confirm what a decision was made
+about, an administrator holding a candidate value can compute its digest with
+`POST /v1/policy/audit-hash` and compare it against the recorded digest. Supply
+the candidate `input` to compare against `policy.inputDigest`, or the candidate
+`result` to compare against `policy.resultDigest`. The response returns the
+computed digest, in the form `algorithm:hex`. The route is restricted to the
 `policy:audit-hash:view` global action. See
 [Open Policy Agent policy module](/dev_opa_policy.md#verifying-an-input-or-a-result-against-a-digest).
 

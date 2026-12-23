@@ -179,8 +179,7 @@ event by `AuditService.recordPolicyDecision`
 (`api/src/audit/audit.service.ts`). The decision is also written to the rotating
 audit log and sent to Kinesis, like the other audit events.
 
-The decision details live in a root level `policy` object rather than under
-`labels`, so they are queryable as first class audit fields:
+The decision details live in a root level `policy` object:
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -198,10 +197,10 @@ The decision details live in a root level `policy` object rather than under
 The decision also carries `event.id` (the unique identifier of the decision,
 minted by `PolicyService` so the thrown exception and the recorded decision
 share it), the evaluation timing as `event.duration` (rounded milliseconds,
-like the other events), `event.duration_ns` (the high resolution duration in
-nanoseconds), and `event.start` and `event.end` (when the evaluation began and
-ended), plus the standard `event.outcome`. When the evaluation did not produce
-a usable result, the exception thrown to the caller carries the same
+like the other events) and `event.duration_ns` (the high resolution duration
+in nanoseconds), with `event.start` and `event.end` marking when the evaluation
+began and ended, plus the standard `event.outcome`. When the evaluation did not
+produce a usable result, the exception thrown to the caller carries the same
 identifier, so the user can be told which decision to look up.
 
 A caller can pass `secure: true` to `evaluate` to force digest-only recording,
@@ -226,16 +225,16 @@ this.policyService.evaluate(
 
 `transactionId` and `traceId` are recorded as `transaction.id` and `trace.id`,
 the same fields the intention and action audits use. `request` is recorded as
-the audit source fields and `jwt` as the audit auth fields, so the decision
-carries the same attribution as the other events. `GraphService` records the
-provenance decision this way.
+the audit source and url fields and `jwt` as the audit auth fields, so the
+decision carries the same attribution as the other events. `GraphService`
+records the provenance decision this way.
 
 ### Verifying an input or a result against a digest
 
-The evaluation input is recorded when it is small enough to record. When it is
-not recorded, the decision carries its salted digest instead, so the audit log
-does not reveal what was asked. An administrator holding a candidate input can
-compute its digest and compare it against the recorded digest:
+The evaluation input is recorded when it is small enough to record, and a
+result too large to record is replaced by its digest. A reader can confirm what
+a decision was made about by computing the digest of a candidate value and
+comparing it against the recorded digest:
 
 ```
 POST /v1/policy/audit-hash
@@ -249,11 +248,12 @@ verified. The response returns the computed digest, in the form
 `hmac-sha256:<hex>`, for the administrator to compare against the audit log.
 The route is restricted to the `policy:audit-hash:view` global action.
 
-The digest is an HMAC-SHA256 of the input rendered as canonical JSON (object keys
-sorted), keyed with `OPA_AUDIT_INPUT_SALT`. The salt is held only by the broker
-process, so a digest cannot be recomputed from the audit log alone. Generate one
-per deployment with `openssl rand -hex 32`. When the salt is not set the digest
-is computed with an empty salt and is not safe to compare across deployments.
+The digest is an HMAC-SHA256 keyed with `OPA_AUDIT_INPUT_SALT`: the input is
+rendered as canonical JSON (object keys sorted) and the result as plain JSON,
+matching how each is recorded. The salt is held only by the broker process, so
+a digest cannot be recomputed from the audit log alone. Generate one per
+deployment with `openssl rand -hex 32`. When the salt is not set the digest is
+computed with an empty salt and is not safe to compare across deployments.
 
 See [Environment variables](/dev_env_vars.md#open-policy-agent-policy-loading)
 for the full list of policy audit variables.
