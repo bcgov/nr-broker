@@ -5,6 +5,7 @@ import {
   MessageEvent,
   NotFoundException,
 } from '@nestjs/common';
+import { PolicyDecisionException } from '../policy/policy-decision.exception';
 import { Request } from 'express';
 import ejs from 'ejs';
 import { ValidationError, wrap } from '@mikro-orm/core';
@@ -146,7 +147,10 @@ export class GraphService {
     provenance = ProvenanceOrigin.manual(),
   ): Promise<EdgeDto> {
     const curEdge = await this.graphRepository.getEdge(id);
-    if (curEdge && !this.isUpdateFromOriginAllowed(curEdge.provenance, provenance)) {
+    if (
+      curEdge &&
+      !this.isUpdateFromOriginAllowed(curEdge.provenance, provenance, req)
+    ) {
       this.auditService.recordGraphAction(
         req,
         'graph-edge-edit',
@@ -368,7 +372,10 @@ export class GraphService {
     provenance = ProvenanceOrigin.manual(),
   ): Promise<VertexEntity> {
     const curVertex = await this.graphRepository.getVertex(id);
-    if (curVertex && !this.isUpdateFromOriginAllowed(curVertex.provenance, provenance)) {
+    if (
+      curVertex &&
+      !this.isUpdateFromOriginAllowed(curVertex.provenance, provenance, req)
+    ) {
       this.auditService.recordGraphAction(
         req,
         'graph-vertex-edit',
@@ -519,14 +526,34 @@ export class GraphService {
   public isUpdateFromOriginAllowed(
     currentProvenance: ProvenanceEmbeddable[] | undefined,
     provenance: ProvenanceOrigin,
+    req?: Request,
   ): boolean {
-    return this.policyService.evaluate(
-      'broker/graph/provenance/allow',
-      {
-        records: (currentProvenance ?? []).map((provenance) => provenance.policyRecord),
-        update: provenance.policyRecord,
-      },
-    ) ?? false;
+    try {
+      return (
+        this.policyService.evaluate(
+          'broker/graph/provenance/allow',
+          {
+            records: (currentProvenance ?? []).map(
+              (provenance) => provenance.policyRecord,
+            ),
+            update: provenance.policyRecord,
+          },
+          undefined,
+          { request: req },
+        ) ?? false
+      );
+    } catch (error) {
+      // The server could not decide, so surface the decision identifier to the
+      // caller; an administrator can look it up in the audit log.
+      if (error instanceof PolicyDecisionException) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          message: 'Update denied',
+          error: `The update could not be checked because the policy evaluation did not complete (decision ${error.decisionId}). Ask an administrator to look up ${error.decisionId} in the audit log.`,
+        });
+      }
+      throw error;
+    }
   }
 
   private provenanceDeniedException(provenance: ProvenanceOrigin) {
@@ -687,7 +714,15 @@ export class GraphService {
         ? this.editVertex(req, target, vertexInsert, true, true, provenance)
         : this.addVertex(req, vertexInsert, true, provenance);
     }
-    if (await this.isVertexUnchanged(config, curVertex, vertexInsert, provenance)) {
+    if (
+      await this.isVertexUnchanged(
+        config,
+        curVertex,
+        vertexInsert,
+        provenance,
+        req,
+      )
+    ) {
       return curVertex;
     }
     return this.editVertex(
@@ -764,8 +799,15 @@ export class GraphService {
     curVertex: VertexEntity,
     vertexInsert: VertexInsertDto,
     provenance: ProvenanceOrigin,
+    req?: Request,
   ): Promise<boolean> {
-    if (!this.isUpdateFromOriginAllowed(curVertex.provenance, provenance)) {
+    if (
+      !this.isUpdateFromOriginAllowed(
+        curVertex.provenance,
+        provenance,
+        req,
+      )
+    ) {
       return false;
     }
     const recordKey = (r: ProvenanceEmbeddable) => [

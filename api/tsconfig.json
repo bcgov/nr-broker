@@ -11,6 +11,7 @@
     "useDefineForClassFields": false,
     "allowSyntheticDefaultImports": true,
     "target": "es2022",
+    "lib": ["es2022", "esnext.temporal"],
     "sourceMap": true,
     "outDir": "./dist",
     "rootDir": "./src",

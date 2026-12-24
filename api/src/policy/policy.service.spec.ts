@@ -52,12 +52,17 @@ async function loadService(env: Record<string, string>) {
     }
   }
   const { PolicyService } = await import('./policy.service');
+  // Import the exception classes from the same reset module graph as the
+  // service, so instanceof checks match the classes the service throws.
+  const { PolicyDecisionException, PolicyNotLoadedException } = await import(
+    './policy-decision.exception',
+  );
   const recordPolicyDecision = vi.fn();
   const auditService = { recordPolicyDecision };
   const service = new PolicyService(
     auditService as unknown as ConstructorParameters<typeof PolicyService>[0],
   );
-  return { service, recordPolicyDecision };
+  return { service, recordPolicyDecision, PolicyDecisionException, PolicyNotLoadedException };
 }
 
 describe('extractPolicyWasm', () => {
@@ -82,20 +87,33 @@ describe('PolicyService', () => {
     expect(service.isLoaded()).toBe(false);
   });
 
-  it('skips and audits an evaluation when no policy is loaded', async () => {
-    const { service, recordPolicyDecision } = await loadService({});
+  it('throws and audits an evaluation when no policy is loaded', async () => {
+    const { service, recordPolicyDecision, PolicyDecisionException, PolicyNotLoadedException } = await loadService({});
     await service.onModuleInit();
-    const result = await service.evaluate(
-      'broker/graph/provenance/allow',
-      { update: { type: 'manual' } },
-    );
-    expect(result).toBeUndefined();
+    let decisionId = '';
+    try {
+      service.evaluate(
+        'broker/graph/provenance/allow',
+        { update: { type: 'manual' } },
+      );
+      expect.unreachable('evaluate should throw when no policy is loaded');
+    } catch (error) {
+      expect(error).toBeInstanceOf(PolicyNotLoadedException);
+      expect(error).toBeInstanceOf(PolicyDecisionException);
+      decisionId = (error as InstanceType<typeof PolicyDecisionException>).decisionId;
+      expect((error as InstanceType<typeof PolicyDecisionException>).reason).toBe(
+        'no_policy_loaded',
+      );
+    }
     expect(recordPolicyDecision).toHaveBeenCalledWith(
-      'broker/graph/provenance/allow',
       'skipped',
       undefined,
-      'No policy loaded',
-      expect.anything(),
+      expect.objectContaining({
+        id: decisionId,
+        reason: 'no_policy_loaded',
+        input: { update: { type: 'manual' } },
+        revision: 'none',
+      }),
     );
   });
 
@@ -116,11 +134,74 @@ describe('PolicyService', () => {
     );
     expect(result).toEqual([{ result: true }]);
     expect(recordPolicyDecision).toHaveBeenCalledWith(
-      'broker/graph/provenance/allow',
       'success',
-      expect.anything(),
       undefined,
-      expect.objectContaining({ source: expect.stringContaining('file') }),
+      expect.objectContaining({
+        entrypoint: 'broker/graph/provenance/allow',
+        source: expect.stringContaining('file'),
+        // The revision identifies the loaded bytes, independent of the source.
+        revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+        duration: expect.any(Temporal.Duration),
+      }),
+    );
+  });
+
+  it('records the request as tracing context when it is supplied', async () => {
+    const { service, recordPolicyDecision } = await loadService({
+      OPA_WASM_FILE: BUNDLE_TAR_GZ,
+    });
+    await service.onModuleInit();
+    const req = { headers: {}, ip: '10.0.0.1' };
+    service.evaluate(
+      'broker/graph/provenance/allow',
+      { update: { type: 'manual' } },
+      undefined,
+      { request: req, trace: { transactionId: 'txn-1', traceId: 'trace-1' } },
+    );
+    expect(recordPolicyDecision).toHaveBeenCalledWith(
+      'success',
+      undefined,
+      expect.objectContaining({
+        entrypoint: 'broker/graph/provenance/allow',
+        request: req,
+        trace: { transactionId: 'txn-1', traceId: 'trace-1' },
+      }),
+    );
+  });
+
+  it('streams a decision with the precomputed input digest when the evaluation is secure', async () => {
+    // Wire a real AuditService over a mocked stream, so the assertion covers
+    // the emitted audit document rather than only the mocked audit call.
+    vi.resetModules();
+    process.env.OPA_WASM_FILE = BUNDLE_TAR_GZ;
+    const { PolicyService } = await import('./policy.service');
+    const { AuditService } = await import('../audit/audit.service');
+    const { matchesPolicyInputDigest } = await import('./policy-digest.util');
+    const putRecord = vi.fn();
+    const auditService = new AuditService(
+      { putRecord } as unknown as ConstructorParameters<typeof AuditService>[0],
+      {} as unknown as ConstructorParameters<typeof AuditService>[1],
+    );
+    const service = new PolicyService(auditService);
+    await service.onModuleInit();
+    expect(service.isLoaded()).toBe(true);
+
+    const input = { update: { type: 'manual' } };
+    const result = service.evaluate(
+      'broker/graph/provenance/allow',
+      input,
+      undefined,
+      { secure: true },
+    );
+    expect(result).toEqual([{ result: true }]);
+
+    expect(putRecord).toHaveBeenCalledTimes(1);
+    const document = JSON.parse(JSON.stringify(putRecord.mock.calls[0][0]));
+    expect(document.policy).not.toHaveProperty('input');
+    expect(document.policy.inputDigest).toMatch(/^hmac-sha256:[0-9a-f]+$/);
+    expect(document.policy.inputDigestAlgorithm).toBe('hmac-sha256');
+    expect(matchesPolicyInputDigest(input, document.policy.inputDigest)).toBe(
+      true,
     );
   });
 

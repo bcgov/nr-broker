@@ -5,6 +5,9 @@
   "author": "",
   "private": true,
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "prebuild": "rimraf dist",
     "build": "nest build",

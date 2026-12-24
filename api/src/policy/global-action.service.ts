@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { GlobalAction } from './dto/global-action.dto';
 import { PolicyService } from './policy.service';
+import { PolicyDecisionException } from './policy-decision.exception';
 import { UserUtil } from '../util/user.util';
 
 const MAX_CACHED_ROLE_SETS = 500;
@@ -27,10 +28,21 @@ export class GlobalActionService {
     if (cached) {
       return cached;
     }
-    const result = this.policyService.evaluate(
-      'broker/global/allowed/actions',
-      { roles: uniqueRoles },
-    );
+    let result;
+    try {
+      result = this.policyService.evaluate(
+        'broker/global/allowed/actions',
+        { roles: uniqueRoles },
+      );
+    } catch (error) {
+      // Fail closed inside auth guards: a policy outage denies the action set
+      // rather than failing every route. The failure is audited with its
+      // decision id, so it remains traceable in the audit log.
+      if (error instanceof PolicyDecisionException) {
+        return new Set<GlobalAction>();
+      }
+      throw error;
+    }
     const actions: ReadonlySet<GlobalAction> = new Set(result ?? []);
     // Do not cache a failure so a later successful evaluation is used.
     if (result !== undefined) {
