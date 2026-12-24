@@ -234,6 +234,7 @@ export class AuditService {
           category: 'session',
           dataset: 'broker.audit',
           duration: intention.transaction.duration,
+          duration_ns: this.durationNs(intention.transaction.duration),
           kind: 'event',
           end: intention.transaction.end,
           outcome: intention.transaction.outcome,
@@ -283,6 +284,7 @@ export class AuditService {
           category: 'process',
           dataset: 'broker.audit',
           duration: action.trace.duration,
+          duration_ns: this.durationNs(action.trace.duration),
           end: action.trace.end,
           kind: 'event',
           outcome: action.trace.outcome,
@@ -865,7 +867,11 @@ export class AuditService {
         event: {
           category: 'web',
           dataset: 'generic.access',
-          duration: Number(
+          duration: Math.round(
+            Number(endDate.epochNanoseconds - startDate.epochNanoseconds) /
+            1e6,
+          ),
+          duration_ns: Number(
             endDate.epochNanoseconds - startDate.epochNanoseconds,
           ),
           kind: 'event',
@@ -889,6 +895,18 @@ export class AuditService {
       .subscribe((ecsObj) => {
         this.stream.putRecord(ecsObj);
       });
+  }
+
+  /**
+   * Converts a duration in milliseconds to nanoseconds, so the high
+   * resolution companion field (`duration_ns`) is available on every event
+   * that records a duration.
+   *
+   * @param duration The duration in milliseconds
+   * @returns The duration in nanoseconds, or undefined when there is none
+   */
+  private durationNs(duration: number | undefined): number | undefined {
+    return duration === undefined ? undefined : duration * 1e6;
   }
 
   /**

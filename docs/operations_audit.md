@@ -58,6 +58,9 @@ events) and `event.duration_ns` (the high resolution duration), with
 When a decision did not produce a usable result, the caller is told the
 identifier, so it can be looked up here.
 
+All audit events that record an `event.duration` use milliseconds, with the
+high resolution duration in nanoseconds as `event.duration_ns`.
+
 A decision records the tracing fields of the work that triggered it, so all
 decisions for a piece of work share a `transaction.id` or `trace.id`, like the
 other audit events. The `user` and `url.original` fields identify the logged in
