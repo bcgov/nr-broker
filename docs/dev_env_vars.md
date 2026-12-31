@@ -22,6 +22,9 @@ The `PolicyService` (`api/src/policy/`) loads a compiled Rego policy with `@open
 | OPA_WASM_URL |  |  | HTTP(S) location of the policy `wasm` or bundle `tar.gz`. Takes precedence over `OPA_WASM_FILE`. |
 | OPA_WASM_FILE |  |  | Local file path to the policy `wasm` or bundle `tar.gz`. |
 | OPA_WASM_LOAD_TIMEOUT_MS | 2000 |  | How long the policy download may take, in milliseconds, before it is aborted. |
+| OPA_AUDIT_INPUT_SALT |  | Yes | The salt keyed into the policy decision digests, so the audit log carries a fingerprint of an input or oversized result without recording them. Generate one per deployment with `openssl rand -hex 32`. When it is not set the digest is computed with an empty salt and is not safe to compare across deployments. |
+| OPA_AUDIT_INPUT_MAX_LENGTH | 512 |  | The largest number of characters of a policy input that is recorded in the decision log. A shorter input is recorded as is; a longer one is replaced by its digest. |
+| OPA_AUDIT_RESULT_MAX_LENGTH | 512 |  | The largest number of characters of a policy result that is recorded in the decision log. A longer result is replaced by its digest. |
 
 ## Audit file logging
 

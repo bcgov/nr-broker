@@ -261,3 +261,35 @@ export const OPA_WASM_FILE = process.env.OPA_WASM_FILE ?? '';
  */
 export const OPA_WASM_LOAD_TIMEOUT_MS =
   Number(process.env.OPA_WASM_LOAD_TIMEOUT_MS) || 2000;
+
+/**
+ * Policy decision auditing.
+ *
+ * The input of a policy evaluation is recorded as a salted hash so the audit
+ * log never carries the decision input itself. The salt is held only in the
+ * broker process, so an admin can verify a candidate input against a recorded
+ * digest without the digest being reversible from the audit log.
+ */
+/**
+ * The salt applied to the policy input digest. Generate one per deployment with
+ * `openssl rand -hex 32`. When it is not set the digest is computed with an
+ * unset salt and is not safe to compare across deployments.
+ */
+export const OPA_AUDIT_INPUT_SALT = process.env.OPA_AUDIT_INPUT_SALT ?? '';
+/**
+ * The largest number of characters of a policy input that is recorded in the
+ * decision log. A shorter input is recorded as is; a longer one is replaced by
+ * its salted digest.
+ */
+export const OPA_AUDIT_INPUT_MAX_LENGTH =
+  Number.isFinite(Number(process.env.OPA_AUDIT_INPUT_MAX_LENGTH || 512))
+    ? Number(process.env.OPA_AUDIT_INPUT_MAX_LENGTH || 512)
+    : 512;
+/**
+ * The largest number of characters of a policy result that is recorded in the
+ * decision log. Longer results are replaced by their digest.
+ */
+export const OPA_AUDIT_RESULT_MAX_LENGTH =
+  Number.isFinite(Number(process.env.OPA_AUDIT_RESULT_MAX_LENGTH || 512))
+    ? Number(process.env.OPA_AUDIT_RESULT_MAX_LENGTH || 512)
+    : 512;

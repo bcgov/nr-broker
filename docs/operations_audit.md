@@ -25,12 +25,54 @@ See: https://www.elastic.co/guide/en/ecs/current/ecs-event.html#field-event-acti
 | intention-close | Final event when an intention is closed. |
 | intention-open | Initial event when an application opens. |
 | package-approval |  |
+| policy-decision | A policy evaluation decision. See below. |
 | process-end |  |
 | process-start |  |
 | sync-tools |  |
 | sync-graph |  |
 | generate-secret-id | Generation of a secret id for an application |
 | token-generation | Generation of a token for an application |
+
+### Policy decision events
+
+A `policy-decision` event records one evaluation of the Open Policy Agent policy.
+The decision details are in a root level `policy` object:
+
+| Field | Description |
+| --- | --- |
+| policy.entrypoint | The policy entrypoint that was evaluated. |
+| policy.reason | Why the decision did not produce a usable result: `no_policy_loaded`, `no_result`, `evaluation_error`, or `evaluation_exception`. |
+| policy.revision | Identifier of the policy that decided: the sha256 of the loaded bytes, or `none` when no policy was loaded. Ties a decision to the exact bundle that produced it. |
+| policy.source | Where the policy was loaded from. |
+| policy.secure | When true, the input is never recorded, even when it would fit. Explains why only `policy.input_digest` is present when `policy.input` is missing. |
+| policy.result | The result the policy returned, when it was small enough to record. |
+| policy.result_digest | Digest of the result, when the result was too large to record. |
+| policy.result_digest_algorithm | The algorithm the result digest was produced with. |
+| policy.input | The evaluation input, when it was small enough to record. |
+| policy.input_digest | Salted digest of the input. Always recorded when the decision has an input. |
+| policy.input_digest_algorithm | The algorithm the input digest was produced with. |
+
+The unique identifier of the decision is recorded as `event.id`, the
+evaluation time as `event.start` and `event.end`, and the evaluation duration
+as `event.duration` (rounded milliseconds, like the other events) and
+`event.duration_ns` (the high resolution duration in nanoseconds), so neither
+precision is lost. When a decision did not produce a usable result, the caller
+is told the identifier, so it can be looked up here.
+
+A decision records the tracing fields of the work that triggered it, so all
+decisions for a piece of work share a `transaction.id` or `trace.id`, like the
+other audit events. The `user` and `url.original` fields identify the logged in
+user and the endpoint behind the decision.
+
+The evaluation input is recorded when it is small enough to record; a longer
+input is replaced by its salted digest. To confirm what a decision was made
+about, an administrator holding a candidate value can compute its digest with
+`POST /v1/policy/audit-hash` and compare it against the recorded digest. Supply
+the candidate `input` to compare against `policy.input_digest`, or the candidate
+`result` to compare against `policy.result_digest`. The response returns the
+computed digest, in the form `algorithm:hex`. The route is restricted to the
+`policy:audit-hash:view` global action. See
+[Open Policy Agent policy module](/dev_opa_policy.md#verifying-an-input-or-a-result-against-a-digest).
 
 #### Actions
 

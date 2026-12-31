@@ -138,4 +138,85 @@ describe('AuditService', () => {
       error: expect.objectContaining({ code: '503', message: 'Sync service unavailable' }),
     }));
   });
+
+  it('records a policy decision with the supplied decision id', () => {
+    const putRecord = vi.fn();
+    const auditService = new AuditService({ putRecord } as any, {} as any);
+
+    auditService.recordPolicyDecision(
+      'success',
+      undefined,
+      {
+        id: 'decision-uuid-1',
+        revision: 'rev',
+        source: 'none',
+        duration: Temporal.Duration.from({
+          seconds: 0,
+          milliseconds: 1,
+          microseconds: 500,
+        }),
+        entrypoint: 'broker/graph/provenance/allow',
+        start: Temporal.Instant.from('2026-12-22T10:00:00.000Z'),
+        end: Temporal.Instant.from('2026-12-22T10:00:00.0015Z'),
+        request: { headers: {}, ip: '10.0.0.1' },
+      },
+    );
+
+    expect(putRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({
+          action: 'policy-decision',
+          id: 'decision-uuid-1',
+          // The rounded duration in milliseconds, like the other events.
+          duration: 2,
+          duration_ns: 1_500_000,
+          // The instants are serialized as ISO strings.
+          start: '2026-12-22T10:00:00Z',
+          end: '2026-12-22T10:00:00.0015Z',
+        }),
+      }),
+    );
+  });
+
+  it('records the request user on a policy decision', () => {
+    const putRecord = vi.fn();
+    const userUtil = createMock<UserUtil>();
+    userUtil.mapUserToUserRolesDto.mockReturnValue({
+      domain: 'example.gov.bc.ca',
+      email: 'user@example.gov.bc.ca',
+      guid: 'user-guid',
+      name: 'Example User',
+      roles: ['developer'],
+      username: 'exampleuser',
+    } as any);
+    const auditService = new AuditService({ putRecord } as any, userUtil);
+
+    auditService.recordPolicyDecision('success', undefined, {
+      id: 'decision-uuid-2',
+      revision: 'rev',
+      source: 'file policy.wasm',
+      duration: Temporal.Duration.from({ milliseconds: 5 }),
+      entrypoint: 'broker/graph/provenance/allow',
+      start: Temporal.Instant.from('2026-12-22T10:00:00.000Z'),
+      end: Temporal.Instant.from('2026-12-22T10:00:00.005Z'),
+      request: {
+        headers: {},
+        ip: '10.0.0.1',
+        user: { userinfo: { sub: 'user-guid' } },
+      },
+    });
+
+    expect(putRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user: expect.objectContaining({
+          domain: 'example.gov.bc.ca',
+          email: 'user@example.gov.bc.ca',
+          full_name: 'Example User',
+          id: 'user-guid',
+          name: 'exampleuser',
+          roles: ['developer'],
+        }),
+      }),
+    );
+  });
 });

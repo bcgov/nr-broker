@@ -35,15 +35,15 @@ describe('AccessLogsMiddleware', () => {
     expect(mockAuditService.recordHttpAccess).toHaveBeenCalledWith(
       mockReq,
       mockRes,
-      expect.any(Date),
-      expect.any(Date),
+      expect.any(Temporal.Instant),
+      expect.any(Temporal.Instant),
     );
     const startDate = vi
       .mocked(mockAuditService.recordHttpAccess)
-      .mock.lastCall[2].valueOf();
+      .mock.lastCall[2].epochNanoseconds;
     const endDate = vi
       .mocked(mockAuditService.recordHttpAccess)
-      .mock.lastCall[3].valueOf();
+      .mock.lastCall[3].epochNanoseconds;
     expect(startDate <= endDate).toBe(true);
   });
 });

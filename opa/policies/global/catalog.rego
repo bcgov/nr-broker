@@ -25,6 +25,7 @@ all := {
 	"collection:tag:edit",
 	"github:catalog:scan",
 	"communication:test",
+	"policy:audit-hash:view",
 	"team:create",
 	"team:role:manage",
 	"permission:sudo",

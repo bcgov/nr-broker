@@ -4,6 +4,7 @@ import merge from 'lodash.merge';
 import os from 'os';
 import snakecaseKeys from 'snakecase-keys';
 
+import { APP_ENVIRONMENT } from '../constants';
 import { AuditStreamerService } from './audit-streamer.service';
 import { EdgeEntity } from '../persistence/entity/edge.entity';
 import { EdgeInsertDto } from '../persistence/dto/edge.dto';
@@ -16,9 +17,44 @@ import { CloudEmbeddable } from '../intention/entity/cloud.embeddable';
 import { ActionErrorDto } from '../intention/dto/action-error.dto';
 import { ArtifactEmbeddable } from '../intention/entity/artifact.embeddable';
 import { UserEmbeddable } from '../intention/entity/user.embeddable';
-import { APP_ENVIRONMENT } from '../constants';
 import { UserUtil } from '../util/user.util';
 import { syncFailure } from '../util/sync-result.util';
+import {
+  PolicyDecisionAuditDetails,
+  PolicyDecisionOutcome,
+  PolicyDecisionReason,
+} from '../policy/dto/policy-decision.dto';
+
+/**
+ * The root level `policy` object of a policy decision audit record. The
+ * decision identity is recorded on the event itself (`event.id`), so it is
+ * not repeated here. See docs/operations_audit.md for the full field list.
+ */
+interface PolicyDecisionRecord {
+  /** The policy entrypoint that was evaluated. */
+  entrypoint: string;
+  /** Why the decision did not produce a usable result, when it did not. */
+  reason?: PolicyDecisionReason;
+  /** The identifier of the policy that made the decision. */
+  revision: string;
+  /** Where the policy was loaded from. */
+  source: string;
+  /**
+   * When true, the input is never recorded. Explains why only the input
+   * digest is present when `input` is missing.
+   */
+  secure?: boolean;
+  /** The result the policy returned, when it was small enough to record. */
+  result?: unknown;
+  /** A digest of the result, when the result was too large to record. */
+  result_digest?: string;
+  /** The evaluation input, when it was small enough to record. */
+  input?: unknown;
+  /** The salted digest of the evaluation input, when there is one. */
+  input_digest?: string;
+  /** The algorithm the input digest was produced with. */
+  input_digest_algorithm?: string;
+}
 
 const hostInfo = {
   host: {
@@ -83,7 +119,7 @@ export class AuditService {
     success: boolean,
     exception: HttpException | null,
   ) {
-    const now = new Date();
+    const now = Temporal.Now.instant();
     from([
       {
         event: {
@@ -130,7 +166,7 @@ export class AuditService {
     intention: IntentionEntity,
     actionFailures: ActionErrorDto[],
   ) {
-    const now = new Date();
+    const now = Temporal.Now.instant();
     for (const action of intention.actions) {
       const failure = actionFailures.find(
         (failure) => action.id === failure.data.action_id,
@@ -189,7 +225,7 @@ export class AuditService {
     intention: IntentionEntity,
     reason: string,
   ) {
-    const now = new Date();
+    const now = Temporal.Now.instant();
     // Warning: req can be undefined!
     from([
       {
@@ -197,7 +233,6 @@ export class AuditService {
           action: 'intention-close',
           category: 'session',
           dataset: 'broker.audit',
-          duration: intention.transaction.duration,
           kind: 'event',
           end: intention.transaction.end,
           outcome: intention.transaction.outcome,
@@ -214,6 +249,10 @@ export class AuditService {
     ])
       .pipe(
         map(this.addEcsFunc),
+        map(this.addEventTiming(
+          Temporal.Instant.fromEpochMilliseconds(Number.parseInt(intention.transaction.start)),
+          Temporal.Instant.fromEpochMilliseconds(Number.parseInt(intention.transaction.end)),
+        )),
         map(this.addHostFunc),
         map(this.addLabelsFunc),
         map(this.addMetadataActivityFunc()),
@@ -239,14 +278,13 @@ export class AuditService {
     action: ActionEmbeddable,
     type: 'start' | 'end',
   ) {
-    const now = new Date();
+    const now = Temporal.Now.instant();
     from([
       this.removeUndefined({
         event: {
           action: `action-${action.action}`,
           category: 'process',
           dataset: 'broker.audit',
-          duration: action.trace.duration,
           end: action.trace.end,
           kind: 'event',
           outcome: action.trace.outcome,
@@ -260,6 +298,7 @@ export class AuditService {
       .pipe(
         map(this.addActionFunc(intention, action)),
         map(this.addEcsFunc),
+        map(this.addEventDurationFromMs(action.trace.duration)),
         map(this.addHostFunc),
         map(this.addLabelsFunc),
         map(this.addMetadataActivityFunc()),
@@ -287,7 +326,7 @@ export class AuditService {
     exception: HttpException | null = null,
     artifact: ArtifactEmbeddable | null = null,
   ) {
-    const now = new Date();
+    const now = Temporal.Now.instant();
     from([
       this.removeUndefined({
         event: {
@@ -694,29 +733,36 @@ export class AuditService {
   }
 
   /**
-   * Records a policy evaluation decision in the audit activity log. The decision
-   * log captures the entrypoint that was evaluated, its outcome, the result it
-   * returned and, on failure, the error, so an OPA evaluation can be traced.
+   * Records a policy evaluation decision in the audit activity log. The
+   * decision answers who asked, what was asked, which policy decided, and how
+   * long it took, so an OPA evaluation can be traced end to end.
    *
-   * @param entrypoint The policy entrypoint that was evaluated
+   * The decision details live in a root level `policy` object rather than under
+   * `labels`, so they are queryable as first class audit fields. The decision
+   * identity is recorded on the event itself (`event.id`), and the evaluation
+   * duration as `event.duration`, so they are not repeated in the policy
+   * object. The evaluation input is recorded when it is small enough to record;
+   * a longer input is replaced by its salted digest, which an administrator can
+   * verify against a candidate input.
+   *
    * @param outcome The outcome of the evaluation
-   * @param result The result the policy returned, when the evaluation succeeded
-   * @param error The error that was thrown, when the evaluation failed
-   * @param context Extra context for the decision, such as the policy source
+   * @param exception The exception that was thrown, when the evaluation failed
+   * @param details The decision details: entrypoint, result, input, duration,
+   *   and tracing
    */
   public recordPolicyDecision(
-    entrypoint: string,
-    outcome: 'success' | 'failure' | 'skipped',
-    result: unknown,
-    error: unknown,
-    context: Record<string, unknown> = {},
+    outcome: PolicyDecisionOutcome,
+    exception: unknown,
+    details: PolicyDecisionAuditDetails,
   ) {
+    const decision = this.buildPolicyDecision(details);
     from([
       {
         event: {
           action: 'policy-decision',
           category: 'process',
           dataset: 'broker.audit',
+          id: details.id,
           kind: 'event',
           type: outcome === 'skipped' ? 'info' : outcome,
           outcome:
@@ -726,27 +772,73 @@ export class AuditService {
                 ? 'success'
                 : 'failure',
         },
-        labels: {
-          policy: {
-            entrypoint,
-            ...(result !== undefined ? { result } : {}),
-            ...('source' in context ? { source: context.source } : {}),
-          },
-        },
+        // Correlate the decision with the intention or request that triggered
+        // it, using the same tracing fields as the other audit events.
+        ...(details.trace
+          ? {
+              ...(details.trace.transactionId
+                ? { transaction: { id: details.trace.transactionId } }
+                : {}),
+              ...(details.trace.traceId
+                ? { trace: { id: details.trace.traceId } }
+                : {}),
+            }
+          : {}),
+        policy: decision,
       },
     ])
       .pipe(
         map(this.addEcsFunc),
+        map(this.addEventTiming(details.start, details.end)),
         map(this.addHostFunc),
         map(this.addLabelsFunc),
-        map(this.addErrorFunc(error)),
+        map(this.addErrorFunc(exception)),
         map(this.addMetadataActivityFunc()),
         map(this.addServiceFunc),
         map(this.addTimestampFunc()),
+        // Record who asked and from where, so the decision carries the same
+        // attribution as the other audit events. Both are no-ops when the
+        // caller is unknown.
+        map(this.addAuthFunc(details.jwt)),
+        map(this.addSourceFunc(details.request)),
+        // Record the logged-in user behind the decision, so it can be queried
+        // by user like the other audit events. No-op when the request or its
+        // user is unknown.
+        map(this.addRequestUserFunc(details.request)),
+        // Record the endpoint that triggered the decision, so a reader can
+        // tell which route asked for it. No-op when the request is unknown.
+        map(this.addUrlFunc(details.request)),
       )
       .subscribe((ecsObj) => {
         this.stream.putRecord(ecsObj);
       });
+  }
+
+  /**
+   * Builds the root level policy object of a decision record. The recording
+   * decisions (result and input size limits, digests) are made by the policy
+   * service, so this only maps the details.
+   *
+   * @param entrypoint The policy entrypoint that was evaluated
+   * @param details The decision details
+   * @returns The policy object for the audit document
+   */
+  private buildPolicyDecision(
+    details: PolicyDecisionAuditDetails,
+  ): PolicyDecisionRecord {
+    return this.removeUndefined({
+      entrypoint: details.entrypoint,
+      reason: details.reason,
+      revision: details.revision,
+      source: details.source,
+      secure: details.secure,
+      result: details.result,
+      result_digest: details.resultDigest,
+      result_digest_algorithm: details.resultDigestAlgorithm,
+      input: details.input,
+      input_digest: details.inputDigest,
+      input_digest_algorithm: details.inputDigestAlgorithm,
+    });
   }
 
   /**
@@ -756,19 +848,24 @@ export class AuditService {
    * @param startDate The start date of the access
    * @param endDate The end date of the access
    */
-  public recordHttpAccess(req: any, resp: any, startDate: Date, endDate: Date) {
+  public recordHttpAccess(
+    req: any,
+    resp: any,
+    startDate: Temporal.Instant,
+    endDate: Temporal.Instant,
+  ) {
     from([
       {
         event: {
           category: 'web',
           dataset: 'generic.access',
-          duration: endDate.valueOf() - startDate.valueOf(),
           kind: 'event',
         },
       },
     ])
       .pipe(
         map(this.addEcsFunc),
+        map(this.addEventTiming(startDate, endDate)),
         map(this.addHostFunc),
         map(this.addHttpRequestFunc(req)),
         map(this.addHttpResponseFunc(resp)),
@@ -951,6 +1048,74 @@ export class AuditService {
         version: '8.11.0',
       },
     });
+  }
+
+  /**
+   * Map function generator for adding event duration fields to ECS document from Temporal.Duration
+   * @param duration The duration to add to the ECS document
+   * @returns Function to manipulate the ECS document
+   */
+  private addEventDurationFromDuration(duration: Temporal.Duration | undefined) {
+    return (ecsObj: any) => {
+      if (duration === undefined) {
+        return ecsObj;
+      }
+
+      // Record the rounded duration in milliseconds, like the other events, and
+      // the high resolution duration alongside it, so neither precision is lost.
+      const durationNs = duration?.total('nanoseconds');
+      const durationMs = Math.round(duration?.total('milliseconds') || 0);
+      // Serialize the Temporal instants as ISO strings, like the other events.
+      return merge(ecsObj, {
+        event: {
+          duration: durationMs,
+          duration_ns: durationNs,
+        },
+      });
+    };
+  }
+
+  /**
+   * Map function generator for adding event duration fields to ECS document
+   * @param durationMs The duration in milliseconds
+   * @returns Function to manipulate the ECS document
+   */
+  private addEventDurationFromMs(durationMs: number | undefined) {
+    return (ecsObj: any) => {
+      if (durationMs === undefined) {
+        return ecsObj;
+      }
+      return merge(ecsObj, {
+        event: {
+          duration: durationMs,
+          duration_ns: durationMs * 1e6,
+        },
+      });
+    };
+  }
+
+  /**
+   * Map function generator for adding event duration fields to ECS document from Temporal.Duration
+   * @param duration The duration to add to the ECS document
+   * @returns Function to manipulate the ECS document
+   */
+  private addEventTiming(startDate: Temporal.Instant, endDate: Temporal.Instant) {
+    return (ecsObj: any) => {
+      if (startDate === undefined && endDate === undefined) {
+        return ecsObj;
+      }
+      ecsObj = merge(ecsObj, {
+        event: {
+          ...(startDate ? { start: startDate.toString() } : {}),
+          ...(endDate ? { end: endDate.toString() } : {}),
+        },
+      });
+      if (startDate === undefined || endDate === undefined) {
+        return ecsObj;
+      }
+      const duration = endDate.since(startDate);
+      return this.addEventDurationFromDuration(duration)(ecsObj);
+    };
   }
 
   /**
@@ -1182,13 +1347,15 @@ export class AuditService {
 
   /**
    * Map function generator for adding timestamp to ECS document
-   * @param timestamp The date to timestamp the document with
+   * @param timestamp The instant to timestamp the document with
    * @returns Function to manipulate the ECS document
    */
-  private addTimestampFunc(timestamp: Date = new Date()) {
+  private addTimestampFunc(
+    timestamp: Temporal.Instant = Temporal.Now.instant(),
+  ) {
     return (ecsObj: any) => {
       return merge(ecsObj, {
-        '@timestamp': timestamp.toISOString(),
+        '@timestamp': timestamp.toString(),
       });
     };
   }
@@ -1291,6 +1458,6 @@ export class AuditService {
     if (!seconds) {
       return undefined;
     }
-    return new Date(seconds * 1000).toISOString();
+    return Temporal.Instant.fromEpochMilliseconds(seconds * 1000).toString();
   }
 }

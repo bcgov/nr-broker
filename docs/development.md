@@ -5,7 +5,7 @@
 
 Required:
 
-* [node](https://nodejs.org) (v20)
+* [node](https://nodejs.org) (v26)
 * [mongosh](https://www.mongodb.com/docs/mongodb-shell/)
 * [podman](https://podman.io)
 * [vault](https://www.vaultproject.io)
