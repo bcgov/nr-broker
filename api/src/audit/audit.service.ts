@@ -233,8 +233,6 @@ export class AuditService {
           action: 'intention-close',
           category: 'session',
           dataset: 'broker.audit',
-          duration: intention.transaction.duration,
-          duration_ns: this.durationNs(intention.transaction.duration),
           kind: 'event',
           end: intention.transaction.end,
           outcome: intention.transaction.outcome,
@@ -251,6 +249,10 @@ export class AuditService {
     ])
       .pipe(
         map(this.addEcsFunc),
+        map(this.addEventTiming(
+          Temporal.Instant.fromEpochMilliseconds(Number.parseInt(intention.transaction.start)),
+          Temporal.Instant.fromEpochMilliseconds(Number.parseInt(intention.transaction.end)),
+        )),
         map(this.addHostFunc),
         map(this.addLabelsFunc),
         map(this.addMetadataActivityFunc()),
@@ -283,8 +285,6 @@ export class AuditService {
           action: `action-${action.action}`,
           category: 'process',
           dataset: 'broker.audit',
-          duration: action.trace.duration,
-          duration_ns: this.durationNs(action.trace.duration),
           end: action.trace.end,
           kind: 'event',
           outcome: action.trace.outcome,
@@ -298,6 +298,7 @@ export class AuditService {
       .pipe(
         map(this.addActionFunc(intention, action)),
         map(this.addEcsFunc),
+        map(this.addEventDurationFromMs(action.trace.duration)),
         map(this.addHostFunc),
         map(this.addLabelsFunc),
         map(this.addMetadataActivityFunc()),
@@ -755,25 +756,14 @@ export class AuditService {
     details: PolicyDecisionAuditDetails,
   ) {
     const decision = this.buildPolicyDecision(details);
-    // Record the rounded duration in milliseconds, like the other events, and
-    // the high resolution duration alongside it, so neither precision is lost.
-    const durationNs = details.duration.total('nanoseconds');
-    const durationMs = Math.round(details.duration.total('milliseconds'));
-    // Serialize the Temporal instants as ISO strings, like the other events.
-    const start = details.start.toString();
-    const end = details.end.toString();
     from([
       {
         event: {
           action: 'policy-decision',
           category: 'process',
           dataset: 'broker.audit',
-          duration: durationMs,
-          duration_ns: durationNs,
-          end,
           id: details.id,
           kind: 'event',
-          start,
           type: outcome === 'skipped' ? 'info' : outcome,
           outcome:
             outcome === 'skipped'
@@ -799,6 +789,7 @@ export class AuditService {
     ])
       .pipe(
         map(this.addEcsFunc),
+        map(this.addEventTiming(details.start, details.end)),
         map(this.addHostFunc),
         map(this.addLabelsFunc),
         map(this.addErrorFunc(exception)),
@@ -867,19 +858,13 @@ export class AuditService {
         event: {
           category: 'web',
           dataset: 'generic.access',
-          duration: Math.round(
-            Number(endDate.epochNanoseconds - startDate.epochNanoseconds) /
-            1e6,
-          ),
-          duration_ns: Number(
-            endDate.epochNanoseconds - startDate.epochNanoseconds,
-          ),
           kind: 'event',
         },
       },
     ])
       .pipe(
         map(this.addEcsFunc),
+        map(this.addEventTiming(startDate, endDate)),
         map(this.addHostFunc),
         map(this.addHttpRequestFunc(req)),
         map(this.addHttpResponseFunc(resp)),
@@ -895,18 +880,6 @@ export class AuditService {
       .subscribe((ecsObj) => {
         this.stream.putRecord(ecsObj);
       });
-  }
-
-  /**
-   * Converts a duration in milliseconds to nanoseconds, so the high
-   * resolution companion field (`duration_ns`) is available on every event
-   * that records a duration.
-   *
-   * @param duration The duration in milliseconds
-   * @returns The duration in nanoseconds, or undefined when there is none
-   */
-  private durationNs(duration: number | undefined): number | undefined {
-    return duration === undefined ? undefined : duration * 1e6;
   }
 
   /**
@@ -1074,6 +1047,74 @@ export class AuditService {
         version: '8.11.0',
       },
     });
+  }
+
+  /**
+   * Map function generator for adding event duration fields to ECS document from Temporal.Duration
+   * @param duration The duration to add to the ECS document
+   * @returns Function to manipulate the ECS document
+   */
+  private addEventDurationFromDuration(duration: Temporal.Duration | undefined) {
+    return (ecsObj: any) => {
+      if (duration === undefined) {
+        return ecsObj;
+      }
+
+      // Record the rounded duration in milliseconds, like the other events, and
+      // the high resolution duration alongside it, so neither precision is lost.
+      const durationNs = duration?.total('nanoseconds');
+      const durationMs = Math.round(duration?.total('milliseconds') || 0);
+      // Serialize the Temporal instants as ISO strings, like the other events.
+      return merge(ecsObj, {
+        event: {
+          duration: durationMs,
+          duration_ns: durationNs,
+        },
+      });
+    };
+  }
+
+  /**
+   * Map function generator for adding event duration fields to ECS document
+   * @param durationMs The duration in milliseconds
+   * @returns Function to manipulate the ECS document
+   */
+  private addEventDurationFromMs(durationMs: number | undefined) {
+    return (ecsObj: any) => {
+      if (durationMs === undefined) {
+        return ecsObj;
+      }
+      return merge(ecsObj, {
+        event: {
+          duration: durationMs,
+          duration_ns: durationMs * 1e6,
+        },
+      });
+    };
+  }
+
+  /**
+   * Map function generator for adding event duration fields to ECS document from Temporal.Duration
+   * @param duration The duration to add to the ECS document
+   * @returns Function to manipulate the ECS document
+   */
+  private addEventTiming(startDate: Temporal.Instant, endDate: Temporal.Instant) {
+    return (ecsObj: any) => {
+      if (startDate === undefined && endDate === undefined) {
+        return ecsObj;
+      }
+      ecsObj = merge(ecsObj, {
+        event: {
+          ...(startDate ? { start: startDate.toString() } : {}),
+          ...(endDate ? { end: endDate.toString() } : {}),
+        },
+      });
+      if (startDate === undefined || endDate === undefined) {
+        return ecsObj;
+      }
+      const duration = endDate.since(startDate);
+      return this.addEventDurationFromDuration(duration)(ecsObj);
+    };
   }
 
   /**
