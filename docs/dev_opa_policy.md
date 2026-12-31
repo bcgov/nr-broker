@@ -187,12 +187,13 @@ The decision details live in a root level `policy` object:
 | `policy.reason` | keyword | Why the decision did not produce a usable result: `no_policy_loaded`, `no_result`, `evaluation_error`, or `evaluation_exception`. |
 | `policy.revision` | keyword | Identifier of the policy that decided: the sha256 of the loaded bytes, or `none` when no policy was loaded. |
 | `policy.source` | keyword | Where the policy was loaded from. |
-| `policy.secure` | boolean | When true, the input is never recorded. Explains why only `policy.inputDigest` is present when `policy.input` is missing. |
+| `policy.secure` | boolean | When true, the input is never recorded. Explains why only `policy.input_digest` is present when `policy.input` is missing. |
 | `policy.result` | — | The result the policy returned, when it was small enough to record. |
-| `policy.resultDigest` | keyword | Digest of the result, when the result was too large to record. |
+| `policy.result_digest` | keyword | Digest of the result, when the result was too large to record. |
+| `policy.result_digest_algorithm` | keyword | The algorithm the result digest was produced with. |
 | `policy.input` | — | The evaluation input, when it was small enough to record. |
-| `policy.inputDigest` | keyword | Salted digest of the input. Always recorded when the decision has an input. |
-| `policy.inputDigestAlgorithm` | keyword | The algorithm the input digest was produced with. |
+| `policy.input_digest` | keyword | Salted digest of the input. Always recorded when the decision has an input. |
+| `policy.input_digest_algorithm` | keyword | The algorithm the input digest was produced with. |
 
 The decision also carries `event.id` (the unique identifier of the decision,
 minted by `PolicyService` so the thrown exception and the recorded decision
@@ -242,8 +243,8 @@ POST /v1/policy/audit-hash
 
 The request carries the candidate `input` or `result`, but not both. The
 `input` is digested as canonical JSON (object keys sorted) and matches the
-recorded `policy.inputDigest`; the `result` is digested as plain JSON and
-matches the recorded `policy.resultDigest`, so an oversized result can also be
+recorded `policy.input_digest`; the `result` is digested as plain JSON and
+matches the recorded `policy.result_digest`, so an oversized result can also be
 verified. The response returns the computed digest, in the form
 `hmac-sha256:<hex>`, for the administrator to compare against the audit log.
 The route is restricted to the `policy:audit-hash:view` global action.

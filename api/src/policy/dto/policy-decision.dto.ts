@@ -53,6 +53,8 @@ export interface PolicyDecisionAuditBase {
   result?: unknown;
   /** A digest of the result, when the result was too large to record. */
   resultDigest?: string;
+  /** The algorithm the `resultDigest` was produced with. */
+  resultDigestAlgorithm?: string;
   /**
    * The digest of the input. Recorded for every decision that has an input, so
    * a secure decision still carries a verifiable fingerprint of what was asked.

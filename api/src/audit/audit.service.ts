@@ -47,13 +47,13 @@ interface PolicyDecisionRecord {
   /** The result the policy returned, when it was small enough to record. */
   result?: unknown;
   /** A digest of the result, when the result was too large to record. */
-  resultDigest?: string;
+  result_digest?: string;
   /** The evaluation input, when it was small enough to record. */
   input?: unknown;
   /** The salted digest of the evaluation input, when there is one. */
-  inputDigest?: string;
+  input_digest?: string;
   /** The algorithm the input digest was produced with. */
-  inputDigestAlgorithm?: string;
+  input_digest_algorithm?: string;
 }
 
 const hostInfo = {
@@ -833,10 +833,11 @@ export class AuditService {
       source: details.source,
       secure: details.secure,
       result: details.result,
-      resultDigest: details.resultDigest,
+      result_digest: details.resultDigest,
+      result_digest_algorithm: details.resultDigestAlgorithm,
       input: details.input,
-      inputDigest: details.inputDigest,
-      inputDigestAlgorithm: details.inputDigestAlgorithm,
+      input_digest: details.inputDigest,
+      input_digest_algorithm: details.inputDigestAlgorithm,
     });
   }
 

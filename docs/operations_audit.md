@@ -44,22 +44,20 @@ The decision details are in a root level `policy` object:
 | policy.reason | Why the decision did not produce a usable result: `no_policy_loaded`, `no_result`, `evaluation_error`, or `evaluation_exception`. |
 | policy.revision | Identifier of the policy that decided: the sha256 of the loaded bytes, or `none` when no policy was loaded. Ties a decision to the exact bundle that produced it. |
 | policy.source | Where the policy was loaded from. |
-| policy.secure | When true, the input is never recorded, even when it would fit. Explains why only `policy.inputDigest` is present when `policy.input` is missing. |
+| policy.secure | When true, the input is never recorded, even when it would fit. Explains why only `policy.input_digest` is present when `policy.input` is missing. |
 | policy.result | The result the policy returned, when it was small enough to record. |
-| policy.resultDigest | Digest of the result, when the result was too large to record. |
+| policy.result_digest | Digest of the result, when the result was too large to record. |
+| policy.result_digest_algorithm | The algorithm the result digest was produced with. |
 | policy.input | The evaluation input, when it was small enough to record. |
-| policy.inputDigest | Salted digest of the input. Always recorded when the decision has an input. |
-| policy.inputDigestAlgorithm | The algorithm the input digest was produced with. |
+| policy.input_digest | Salted digest of the input. Always recorded when the decision has an input. |
+| policy.input_digest_algorithm | The algorithm the input digest was produced with. |
 
 The unique identifier of the decision is recorded as `event.id`, the
-evaluation time as `event.duration` (rounded milliseconds, like the other
-events) and `event.duration_ns` (the high resolution duration), with
-`event.start` and `event.end` marking when the evaluation began and ended.
-When a decision did not produce a usable result, the caller is told the
-identifier, so it can be looked up here.
-
-All audit events that record an `event.duration` use milliseconds, with the
-high resolution duration in nanoseconds as `event.duration_ns`.
+evaluation time as `event.start` and `event.end`, and the evaluation duration
+as `event.duration` (rounded milliseconds, like the other events) and
+`event.duration_ns` (the high resolution duration in nanoseconds), so neither
+precision is lost. When a decision did not produce a usable result, the caller
+is told the identifier, so it can be looked up here.
 
 A decision records the tracing fields of the work that triggered it, so all
 decisions for a piece of work share a `transaction.id` or `trace.id`, like the
@@ -70,8 +68,8 @@ The evaluation input is recorded when it is small enough to record; a longer
 input is replaced by its salted digest. To confirm what a decision was made
 about, an administrator holding a candidate value can compute its digest with
 `POST /v1/policy/audit-hash` and compare it against the recorded digest. Supply
-the candidate `input` to compare against `policy.inputDigest`, or the candidate
-`result` to compare against `policy.resultDigest`. The response returns the
+the candidate `input` to compare against `policy.input_digest`, or the candidate
+`result` to compare against `policy.result_digest`. The response returns the
 computed digest, in the form `algorithm:hex`. The route is restricted to the
 `policy:audit-hash:view` global action. See
 [Open Policy Agent policy module](/dev_opa_policy.md#verifying-an-input-or-a-result-against-a-digest).

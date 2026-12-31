@@ -198,9 +198,9 @@ describe('PolicyService', () => {
     expect(putRecord).toHaveBeenCalledTimes(1);
     const document = JSON.parse(JSON.stringify(putRecord.mock.calls[0][0]));
     expect(document.policy).not.toHaveProperty('input');
-    expect(document.policy.inputDigest).toMatch(/^hmac-sha256:[0-9a-f]+$/);
-    expect(document.policy.inputDigestAlgorithm).toBe('hmac-sha256');
-    expect(matchesPolicyInputDigest(input, document.policy.inputDigest)).toBe(
+    expect(document.policy.input_digest).toMatch(/^hmac-sha256:[0-9a-f]+$/);
+    expect(document.policy.input_digest_algorithm).toBe('hmac-sha256');
+    expect(matchesPolicyInputDigest(input, document.policy.input_digest)).toBe(
       true,
     );
   });

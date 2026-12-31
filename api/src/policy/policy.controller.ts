@@ -28,7 +28,7 @@ export class PolicyController {
    *
    * This lets an administrator compute the digest, so they can compare it against the recorded digest in
    * the audit log. Supply exactly one of `input` or `result`: the input is digested as canonical JSON and
-   * matches `policy.inputDigest`, while the result is digested as plain JSON and matches `policy.resultDigest`.
+   * matches `policy.input_digest`, while the result is digested as plain JSON and matches `policy.result_digest`.
    * Restricted to: policy:audit-hash:view
    */
   @Post('audit-hash')
